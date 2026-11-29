@@ -29,6 +29,10 @@ Each ``step``: the NPC controllers choose from the state *before* the step
 reward is computed from the new state only (``step_reward``). ``terminated``
 is True once the engine has an outcome; ``truncated`` is True at
 ``max_steps`` engine steps unless the episode terminated on that step.
+With ``reward.timeout`` set (Task 15) that last step instead pays the
+timeout penalty and is ``terminated``: the game really ends there, as a
+loss would. ``info["outcome"]`` stays ``None``, so evaluation still counts
+it as a timeout.
 """
 
 import gymnasium as gym
@@ -38,6 +42,7 @@ from gymnasium import spaces
 from agents.idle_bot import TRAINING_ONLY_OPPONENTS
 from agents.match import bot_seed
 from agents.noisy_bot import LADDER, make_bot
+from agents.rule_bot import blast_cells
 from game.environment import AGENT_ID, GAME_RULES, NPC_IDS, Action, BombermanEnv
 from rl.config import EnvConfig, RewardConfig
 from rl.danger import N_DANGER_CHANNELS, danger_planes
@@ -53,6 +58,10 @@ MOVE_ACTIONS = frozenset({Action.UP, Action.DOWN, Action.LEFT, Action.RIGHT})
 # (with both at 0.0 every total is bit-identical to before they existed).
 REWARD_TERMS = ("outcome", "kill", "crate", "per_step", "bump", "buff",
                 "wait", "bomb_survived")
+# The Task 15 terms come after those, and only when their config switches
+# them on (``reward_terms``): with both off every step's terms, every total
+# and every ``progress.csv`` column are exactly as before they existed.
+TASK15_TERMS = ("timeout", "bomb_threat")
 _SEED_BOUND = 2**31 - 1
 # Every opponent name training accepts (Task 11): the ladder levels, then the
 # training-only opponents. Evaluation accepts ladder levels only.
@@ -82,6 +91,20 @@ def resolve_opponents(opponents) -> tuple[bool, dict]:
                 and callable(getattr(controller, "act", None))):
             raise TypeError(f"{controller!r} needs reset(seed) and act(state, me)")
     return True, dict(zip(NPC_IDS, controllers))
+
+
+def reward_terms(cfg: RewardConfig) -> tuple:
+    """The terms a step's reward is split into under ``cfg``, in order.
+
+    ``REWARD_TERMS``, then ``timeout`` when ``cfg.timeout`` is set and
+    ``bomb_threat`` when ``cfg.bomb_threat`` is not 0.0 (Task 15).
+    """
+    extra = []
+    if cfg.timeout is not None:
+        extra.append("timeout")
+    if cfg.bomb_threat != 0.0:
+        extra.append("bomb_threat")
+    return (*REWARD_TERMS, *extra)
 
 
 def step_reward(prev: dict, state: dict, action: Action, me: int,
@@ -120,8 +143,18 @@ def step_reward(prev: dict, state: dict, action: Action, me: int,
       game). A bomb placed and set off on the same step is not in ``prev``
       and is never counted, but its placer stands on its burning cell and
       dies, so it would pay nothing anyway.
+    - ``bomb_threat`` (Task 15, only when ``cfg.bomb_threat`` is not 0.0):
+      ``cfg.bomb_threat`` per bomb I placed on this step that has a living
+      opponent in its blast cross after the step (``threatening_bombs``),
+      while I am alive. Once per bomb, however many opponents stand in it.
+    - ``timeout`` (Task 15, only when ``cfg.timeout`` is set): always 0.0
+      here. The wrapper fills it in on the step that reaches ``max_steps``,
+      since only it knows the limit.
+
+    The terms are ``reward_terms(cfg)``; the reward is their sum in that
+    order, so with the Task 15 terms off it is exactly the sum before.
     """
-    terms = dict.fromkeys(REWARD_TERMS, 0.0)
+    terms = dict.fromkeys(reward_terms(cfg), 0.0)
     my_crates = 0
     outcome = state["outcome"]
     if outcome is not None:
@@ -149,7 +182,36 @@ def step_reward(prev: dict, state: dict, action: Action, me: int,
     exploded = own_bomb_cells(prev, me) - own_bomb_cells(state, me)
     if exploded and not state["characters"][me]["dead"]:
         terms["bomb_survived"] = cfg.bomb_survived * min(len(exploded), my_crates)
+    if "bomb_threat" in terms and not state["characters"][me]["dead"]:
+        terms["bomb_threat"] = cfg.bomb_threat * threatening_bombs(prev, state, me)
     return float(sum(terms.values())), terms
+
+
+def threatening_bombs(prev: dict, state: dict, me: int) -> int:
+    """How many bombs ``me`` placed on this step have a living opponent in their blast.
+
+    A placed bomb is one of ``me``'s bombs in ``state`` and not in ``prev``
+    (matched by cell). Its blast cross is the engine's: its own range (the
+    range buff included), walls stop a ray and don't burn, a crate or
+    another bomb burns and stops it (``agents.rule_bot.blast_cells``, the
+    rule bot's copy of the engine's rule, on the board after the step). The
+    opponents are read after the step too, where they stand once everyone
+    has moved. A bomb that exploded on the step it was placed (a chain
+    reaction) is not in ``state`` and is not counted.
+    """
+    placed = own_bomb_cells(state, me) - own_bomb_cells(prev, me)
+    if not placed:
+        return 0
+    blast_range = state["rules"]["blast_range"]
+    on_board = {(b["x"], b["y"]): b for b in state["bombs"]}
+    opponents = {(c["x"], c["y"]) for c in state["characters"]
+                 if c["id"] != me and not c["dead"]}
+    count = 0
+    for cell in placed:
+        bomb_range = on_board[cell].get("range", blast_range)
+        if blast_cells(state["grid"], cell[0], cell[1], set(on_board), bomb_range) & opponents:
+            count += 1
+    return count
 
 
 def own_bomb_cells(state: dict, me: int) -> set:
@@ -242,6 +304,11 @@ class BombermanGymEnv(gym.Env):
         reward, terms = step_reward(prev, state, chosen, AGENT_ID, self.config.reward)
         terminated = state["outcome"] is not None
         truncated = not terminated and state["steps"] >= self.config.max_steps
+        if truncated and self.config.reward.timeout is not None:
+            # Task 15: a timeout is a real end, paid like a loss would be.
+            terms["timeout"] = self.config.reward.timeout
+            reward = float(sum(terms.values()))
+            terminated, truncated = True, False
         info = {
             "outcome": state["outcome"],
             "steps": state["steps"],
