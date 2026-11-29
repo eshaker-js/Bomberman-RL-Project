@@ -37,6 +37,16 @@ class RewardConfig:
     # Per own bomb that exploded and broke at least one crate, while the agent
     # is alive (counted as min(bombs exploded, crates broken); see step_reward).
     bomb_survived: float = 0.0
+    # Task 15 terms, both off by default so training is exactly as before.
+    # A game that reaches ``EnvConfig.max_steps`` with no outcome (a timeout)
+    # pays this on its last step and ends as ``terminated`` (a real end, so
+    # PPO adds no "the game goes on" value on top). None (default) = no
+    # penalty and ``truncated``, exactly the behaviour before. In JSON a
+    # number or null.
+    timeout: float | None = None
+    # Per bomb the agent placed this step with a living opponent in its
+    # blast cross after the step (once per bomb, however many opponents).
+    bomb_threat: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -182,6 +192,8 @@ def apply_overrides(config, overrides: dict):
 
 # A field declared ``str | None`` (Task 10: ``PPOConfig.eval_opponents``).
 OPTIONAL_STR = str | None
+# A field declared ``float | None`` (Task 15: ``RewardConfig.timeout``).
+OPTIONAL_FLOAT = float | None
 # A field declared as a tuple of stages (Task 11: ``PPOConfig.stages``).
 STAGES = tuple[Stage, ...]
 STAGE_KEYS = ("opponents", "timesteps")
@@ -218,7 +230,8 @@ def _checked(key: str, current, value, declared=None):
     """``value`` converted to the type of ``current``, or ``TypeError``.
 
     A field declared ``str | None`` (``declared``) takes a string or ``None``
-    (JSON ``null``), whatever its current value; a field declared as a tuple
+    (JSON ``null``), whatever its current value; one declared ``float | None``
+    takes a number or ``None``; a field declared as a tuple
     of ``Stage`` takes a list of stages (``_stages``); every other field is
     checked against the type of its current value, as before.
     """
@@ -227,6 +240,11 @@ def _checked(key: str, current, value, declared=None):
     if declared == OPTIONAL_STR:
         if value is None or isinstance(value, str):
             return value
+    elif declared == OPTIONAL_FLOAT:
+        if value is None:
+            return None
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
     elif isinstance(current, bool) or isinstance(value, bool):
         if isinstance(current, bool) and isinstance(value, bool):
             return value
@@ -238,7 +256,9 @@ def _checked(key: str, current, value, declared=None):
         return value
     elif isinstance(current, tuple) and isinstance(value, (list, tuple)):
         return tuple(value)
-    expected = "str or null" if declared == OPTIONAL_STR else type(current).__name__
+    expected = ("str or null" if declared == OPTIONAL_STR
+                else "number or null" if declared == OPTIONAL_FLOAT
+                else type(current).__name__)
     raise TypeError(f"config key {key!r} expects {expected}, "
                     f"got {value!r}")
 

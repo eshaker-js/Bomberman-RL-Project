@@ -100,7 +100,8 @@ files of the options above.
 Reward terms in ``progress.csv`` (Task 10, always on): each finished
 episode's reward is split into its terms (``info["reward_terms"]``, see
 ``rl.bomberman_env.step_reward``), summed over the episode. Each rollout row
-has ``reward_terms/<term>`` (one column per term of ``REWARD_TERMS``) and
+has ``reward_terms/<term>`` (one column per term of ``REWARD_TERMS``, plus
+the Task 15 terms the run switches on, ``reward_terms``) and
 ``reward_terms/total``, the means over the episodes that finished in that
 rollout, and ``reward_terms/episodes``, how many there were. In a rollout
 where no episode finished, ``episodes`` is 0 and the other cells are blank.
@@ -130,7 +131,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from agents.idle_bot import TRAINING_ONLY_OPPONENTS
 from agents.noisy_bot import LADDER
-from rl.bomberman_env import REWARD_TERMS, BombermanGymEnv
+from rl.bomberman_env import REWARD_TERMS, BombermanGymEnv, reward_terms
 from rl.config import EnvConfig, PPOConfig, config_to_dict, load_config
 from rl.curriculum import check_stages, stage_seed
 from rl.devices import DEVICES, GPU_REPRODUCIBILITY, check_device, gpu_info
@@ -186,16 +187,20 @@ class RewardTermLogger(BaseCallback):
 
     It only reads ``self.locals`` and draws no random numbers, so it never
     changes what the run learns.
+
+    ``terms`` are the logged terms: ``REWARD_TERMS`` by default, or
+    ``reward_terms(cfg.env.reward)`` for a run with the Task 15 terms on.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, terms: tuple = REWARD_TERMS) -> None:
         super().__init__()
+        self.terms = tuple(terms)
         self.running: list = []
         self.finished: list = []
         self.logged: list = []  # one dict per rollout, as recorded (for tests)
 
     def _on_training_start(self) -> None:
-        self.running = [dict.fromkeys(REWARD_TERMS, 0.0)
+        self.running = [dict.fromkeys(self.terms, 0.0)
                         for _ in range(self.training_env.num_envs)]
 
     def on_new_stage(self) -> None:
@@ -213,14 +218,14 @@ class RewardTermLogger(BaseCallback):
                 sums[term] += value
             if done:
                 self.finished.append(sums)
-                self.running[i] = dict.fromkeys(REWARD_TERMS, 0.0)
+                self.running[i] = dict.fromkeys(self.terms, 0.0)
         return True
 
     def _on_rollout_end(self) -> None:
         episodes = len(self.finished)
         row = {"reward_terms/episodes": episodes}
         if episodes:
-            for term in REWARD_TERMS:
+            for term in self.terms:
                 row[f"reward_terms/{term}"] = sum(e[term] for e in self.finished) / episodes
             row["reward_terms/total"] = sum(sum(e.values()) for e in self.finished) / episodes
         for key, value in row.items():
@@ -717,7 +722,7 @@ def main(argv: list | None = None) -> Path:
         evaluator = None
         try:
             counter = OutcomeCounter()
-            callbacks = [counter, RewardTermLogger()]
+            callbacks = [counter, RewardTermLogger(reward_terms(cfg.env.reward))]
             if cfg.checkpoint_every > 0:
                 keeper = CheckpointKeeper(run_dir / "checkpoints", cfg.checkpoint_keep_every)
                 callbacks.append(CheckpointCallback(keeper, cfg.checkpoint_every))
