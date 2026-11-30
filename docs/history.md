@@ -2,6 +2,214 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-11-29 Stage 2 of the project: continuing training, danger map and safety filter, timeout penalty, and the PPO runs from 25.11 to 29.11 (Tasks 12 to 15)
+
+**Author:** Basel Swaid  
+**Commits:** `e8be084` (Task 12 part 1 start from a saved model) `b3e20d5` (part 2 plans that start from an earlier plan) `baa19a8` (part 3 README) `67e01c0` (test fix) `f0b4ddb` (merge PR #15) `a74467c` (Task 13 part 1 danger map) `937e892` (part 2 safety filter) `4d0c440` (part 3 evaluation and README) `524a0aa` (merge PR #16) `e48dfcd` (Task 14 init_model_convert) `6f58fdb` (merge PR #17) `f22013d` (Task 15 timeout and bomb_threat) `ba555b6` (merge PR #18)  
+**Tests:** 751 passing (633 before + 118 new). 4 of them need an NVIDIA GPU and are skipped without one
+
+### Start here (the short version)
+* **We have an agent that plays for real.** With the danger map and the safety filter it wins 93% against noisy10 bots over 5 seeds, breaks about 7 crates a game and kills bots
+* **Without the filter it mostly doesn't.** Same setup without the filter, only 2 of 5 seeds actually bomb, the rest win by walking to the gate
+* **Nothing beats rule bots, and not even the rule bot does.** The rule bot itself playing as our agent against 3 rule bots wins 0 of 100 games. Our agent stopped dying against them (it hides until the timeout), but still 0 to 0.5% wins
+* **Teddy answered (29.11):** the danger map and the filter are legit, the filter agent can be our main result if we show it next to the no-filter agent, and failing against rule bots is fine if we explain why
+* **Training can now continue from any saved model**, so long runs go in pieces: look at the results, fix the settings, go on from a checkpoint
+* **New reward term for timeouts** (merged today): a timeout now costs like a loss, so hiding is no longer free. The first run with it started tonight, no results yet
+
+### Part 1: continuing training from a saved model (Task 12)
+* `PPOConfig.init_model`: a run builds its model from its own config, then loads the weights and optimizer state of a saved model (`model.zip` or any checkpoint). Everything else (rewards, entropy, opponents, stages, device) comes from the new config
+* Checked before the run folder exists: the file exists, it's one of our PPO models, same network sizes, same observation and action spaces. Every weight is compared with the file after loading
+* The new run gets its own folder and counts its steps from 0. `meta.json` records the source file, its SHA-256 and the step it was saved at
+* `env_seed_offset`: shifts the training game seeds so the next piece doesn't replay the same games
+* `start_from` in a plan file: seed s starts from seed s of an earlier plan (`"model"`, latest checkpoint, a stage, or a step). Every seed is resolved before anything starts, and the whole plan is refused if one file is missing, listing every problem at once
+* README section on continuing training, plus the missing README lines for Tasks 10 and 11
+
+### Part 2: E2b, bigger crate reward (25.11 night)
+* E2's shaped_explore with crates worth 0.2 instead of 0.02, trained against random, noisy25 or noisy10, 5 seeds x 1M steps. Plan folder `runs/20261125-195415-469933_ppo-plan_seed0`, 25.11 21:54 to 26.11 03:21
+* Results, mean over 5 seeds (win / loss / draw / timeout, %):
+
+  | Trained vs | vs random | vs noisy25 | vs noisy10 | vs rule | crates per game | self-kills |
+  |---|---|---|---|---|---|---|
+  | random | 4.6 / 8.5 / 1.4 / 85.5 | 3.4 / 54.4 / 3.3 / 38.9 | 0.7 / 91.8 / 1.2 / 6.3 | 0 / 100 / 0 / 0 | 1.21 | 16.9% |
+  | noisy25 | 0.3 / 23.4 / 1.8 / 74.5 | 2.9 / 66.5 / 3.1 / 27.5 | 0.9 / 94.1 / 0.8 / 4.2 | 0 / 100 / 0 / 0 | 1.78 | 45.2% |
+  | noisy10 | 0 / 56.0 / 3.0 / 41.0 | 0 / 93.3 / 1.5 / 5.2 | 0 / 98.8 / 0.3 / 0.9 | 0 / 100 / 0 / 0 | 2.63 | 79.1% |
+
+* **It bombs now, then dies.** The harder the training opponents, the more crates and the more self-kills. Trained against noisy10 a game lasts 26 steps on average against noisy10
+
+### Part 3: curriculum and death -3 (26 to 27.11)
+* curriculum_10M (idle 4M, then noisy25, noisy10, rule 2M each, crate 0.2), started 26.11 17:56. Plan folder `runs/20261126-155640-908613_ppo-plan_seed0`. Seeds 0 and 1 finished, then I stopped it for death3
+* Why I stopped it: in the idle stage the training logs showed "break about 3 crates then die" paid about -0.47 per game and waiting paid about -1.0. Dying early was the better deal
+* death3: continue seeds 0 and 1 from the end of the idle stage with death and draw -3 instead of -1 and bomb_survived 0.3 instead of 0.05. Plan folder `runs/20261126-221314-938603_ppo-plan_seed0`, 27.11 00:13 to 04:10
+* Results, mean over seeds 0 and 1 (win / loss / draw / timeout, %):
+
+  | Run | vs random | vs noisy25 | vs noisy10 | vs rule | crates per game | self-kills |
+  |---|---|---|---|---|---|---|
+  | curriculum crate02 | 0 / 45.3 / 2.8 / 52.0 | 0.3 / 89.0 / 1.3 / 9.5 | 0 / 98.3 / 0.8 / 1.0 | 0 / 100 / 0 / 0 | 3.16 | 71.5% |
+  | death3 | 0 / 16.5 / 1.5 / 82.0 | 0 / 57.0 / 3.0 / 40.0 | 0.2 / 89.0 / 1.8 / 9.0 | 0 / 100 / 0 / 0 | 2.28 | 35.4% |
+
+* death -3 halved the self-kills but still 0 wins, and against random it went back to mostly waiting
+
+### Part 4: the danger map (Task 13)
+* `env.danger_obs` (off by default): 2 new observation channels, so the observation is 22 channels instead of 20
+  * `danger_soon`: how soon each cell burns (every bomb on the board, chain reactions, range buff, lingering flames)
+  * `bomb_escape`: 1 when placing a bomb now still leaves a way out
+* Both are computed with the rule bot's own planning code, used read only (nothing in `agents/` changed)
+* Checked against the engine itself on 974 real game states: all 16,982 predicted cells burned exactly on the predicted step, and no other cell burned
+* A 22-channel run can't continue an older 20-channel model, it's refused with a clear message
+
+### Part 5: the safety filter (Task 13)
+* `env.action_mask` (`off`, `board`, `cautious`, off by default): before each step, the actions that leave the agent with no way out are masked, and training uses sb3-contrib's MaskablePPO. Same idea as "shielding" (Alshiekh et al. 2018)
+  * `board`: escape every bomb really on the board
+  * `cautious`: the rule bot's rule, also counting bombs the opponents could drop right now
+* A masked BOMB counts as a WAIT, and when the agent is trapped every action is allowed
+* PPO still learns everything else: where to go, when to bomb, crates, kills, the gate
+* A random agent with the filter bombed more than 20 times in 15 games against idle bots and died 0 times
+* The evaluation plays every run with the settings it trained with. `python -m rl.eval_protocol --run <run> --action-mask off` plays a filter agent without its filter
+* New dependency: `sb3-contrib` 2.9.2 (same version as stable-baselines3), only needed with the filter on
+* The filter costs speed: 1,129 steps/s with it, 1,409 without it (seed 0 of the ablation, end of training)
+
+### Part 6: the ablation, danger map with and without the filter (27 and 28.11)
+* Both from scratch, death3 rewards, smaller PPO updates (n_epochs 4, batch 512, learning rate 1e-4), idle 2M, noisy25 2M, noisy10 3M, no rule stage. 7M steps per seed
+* Seeds 0 and 1 of both variants: `runs/20261127-141112-919989_ppo-plan_seed0`, 27.11 16:11 to 22:42
+* Seeds 2, 3 and 4 of the filter: `runs/20261128-024002-405184_ppo-plan_seed2`, 28.11 04:40 to 10:06
+* Results for seeds 0 and 1 (win / loss / draw / timeout, %):
+
+  | Variant | vs random | vs noisy25 | vs noisy10 | vs rule | crates per game |
+  |---|---|---|---|---|---|
+  | danger map + filter | 65.8 / 0 / 0 / 34.2 | 89.2 / 1.2 / 0 / 9.5 | **94.5** / 3.0 / 1.5 / 1.0 | 0 / 27.0 / 0 / 73.0 | 9.21 |
+  | danger map only | 0 / 0 / 0.2 / 99.8 | 29.0 / 3.8 / 0.5 / 66.8 | 58.0 / 25.2 / 0.2 / 16.5 | 0 / 99.0 / 0 / 1.0 | 0.00 |
+
+* **The filter agent really plays:** 7 to 13 crates a game, 0.46 kills per game against noisy10, almost no self-kills
+* **Danger map only learned to never bomb.** Its 58% vs noisy10 are gate wins with 0 crates
+* Seeds 2 to 4 of the filter gave the same picture (92.2% vs noisy10), so the filter agent has 5 seeds, see Part 9
+
+### Part 7: training the filter agent against rule bots (27 to 28.11 night)
+* Continued seeds 0 and 1 of the filter agent with 4M steps only against rule bots. `runs/20261127-231044-229688_ppo-plan_seed0`, 28.11 01:10 to 04:40
+* Results (win / loss / draw / timeout, %):
+
+  | | vs random | vs noisy25 | vs noisy10 | vs rule |
+  |---|---|---|---|---|
+  | before (Part 6) | 65.8 / 0 / 0 / 34.2 | 89.2 / 1.2 / 0 / 9.5 | 94.5 / 3.0 / 1.5 / 1.0 | 0 / 27.0 / 0 / 73.0 |
+  | after rule 4M | 82.2 / 0 / 0 / 17.8 | 70.8 / 1.0 / 0 / 28.2 | 59.2 / 3.8 / 1.2 / 35.8 | 0 / 10.0 / 0.2 / 89.8 |
+
+* **It learned to hide.** Losses against rule bots went down to 10%, but the timeouts went up to 90% and noisy10 fell from 94.5% to 59.2%
+
+### Part 8: a no-filter agent that starts from the filter agent (Task 14)
+* `PPOConfig.init_model_convert` (off by default): a run can start from the other kind of model, a MaskablePPO filter model into plain PPO or the other way round. Same weights, checked on load. `meta.json` and `plan.json` record which kind it was and whether it was converted
+* Why: the danger-map-only agent from scratch never bombed, so I wanted a no-filter agent that starts from one that already knows how to bomb
+* First run: seeds 0 and 1, noisy25 1M, noisy10 2M, rule 3M, filter off. `runs/20261128-090801-528890_ppo-plan_seed0`, 28.11 11:08 to 14:20
+  * At the end (after the rule stage) it doesn't bomb at all anymore: 0.00 crates, 89.2% timeouts vs noisy10, 0 wins anywhere
+  * So I evaluated the checkpoint at 3M (end of noisy10, before the rule stage) separately for both seeds
+* Then seeds 2, 3 and 4 the same way but stopping at 3M: `runs/20261128-235632-967696_ppo-plan_seed2`, 29.11 01:56 to 04:07
+* Results per seed at 3M (wins vs noisy10, crates per game vs noisy10):
+
+  | Seed | 0 | 1 | 2 | 3 | 4 |
+  |---|---|---|---|---|---|
+  | wins vs noisy10 | 76.5% | 73.0% | 23.0% | 75.0% | 83.5% |
+  | crates per game | 0.01 | 0.00 | 4.73 | 0.00 | 4.38 |
+
+* **Only seeds 2 and 4 really play.** Seeds 0, 1 and 3 never bomb, their wins are gate wins. Without the filter, the agent forgets how to bomb safely and goes back to not bombing
+
+### Part 9: the aggressive mix (28.11) and the 5-seed results
+* Problem from Part 7: rule-only training made the agent hide. Changes, config only: noisy10 and rule stages alternate (6 x 500k each), kill 0.3 to 1.0, win 1.0 to 3.0, per step -0.001 to -0.003 (an 800-step timeout now costs 2.4, still better than dying at -3)
+* All 5 seeds from the filter agents of Part 6, 6M steps each. `runs/20261128-122135-839531_ppo-plan_seed0` (seeds 0 and 1, 28.11 14:21 to 18:53) and `runs/20261128-171429-998284_ppo-plan_seed2` (seeds 2 to 4, 28.11 19:14 to 29.11 01:56)
+* **The main table**, mean over 5 seeds (win / loss / draw / timeout, %):
+
+  | Agent | vs random | vs noisy25 | vs noisy10 | vs rule | crates vs noisy10 | kills vs noisy10 |
+  |---|---|---|---|---|---|---|
+  | danger map + filter (Part 6) | 73.6 / 0 / 0 / 26.4 | 89.9 / 1.1 / 0.6 / 8.4 | **93.1** / 4.2 / 1.1 / 1.6 | 0.2 / 30.4 / 0.2 / 69.2 | 7.19 | 0.48 |
+  | filter + aggressive mix | 89.5 / 0 / 0 / 10.5 | **95.8** / 1.0 / 0.3 / 2.9 | **93.9** / 2.8 / 0.5 / 2.8 | 0.1 / 12.4 / 0.3 / 87.2 | 6.94 | 0.45 |
+  | no filter, 3M (Part 8) | 23.5 / 1.3 / 0 / 75.2 | 54.1 / 3.8 / 0.5 / 41.6 | 66.2 / 14.8 / 0.4 / 18.6 | 0 / 91.6 / 0 / 8.4 | 1.82 | 0.13 |
+
+* The aggressive mix is better against the weaker bots and keeps noisy10, but against rule bots it still hides: 87% timeouts, 1 win in 1,000 games
+* **Why nobody wins against rule bots:** our own rule bot playing as the agent against 3 rule bots, 100 games on the evaluation seeds: 0 wins, 78 timeouts, 22 losses. Against noisy10 the same rule bot wins 98%. So 4 rule bots mostly survive each other until the 800-step limit, and the 70% target is above what the hand-coded bot itself can do
+* About 47 hours of GPU runs on my laptop from 25.11 to 29.11
+
+### Part 10: timeout penalty and bomb_threat (Task 15)
+* Problem: a timeout paid nothing extra in training, and Stable-Baselines3 treats a game cut at 800 steps as "the game goes on" and adds the value of the last state. So for PPO hiding until the timeout looked fine, which is part of why the agent hides against rule bots
+* `reward.timeout` (off by default): a game that reaches the step limit pays this on its last step and ends as a real end, nothing is added on top. The evaluation still counts it as a timeout
+* `reward.bomb_threat` (off by default): paid once per bomb the agent places with a living enemy in its blast range
+* With both off, training is exactly the same as before
+* The run with both on (timeout -3, bomb_threat 0.2, the 5 filter seeds) started tonight at 23:15. No results yet, they go in the next entry
+
+### Part 11: Teddy's answer (29.11)
+* The danger map and the safety filter are legitimate
+* The filter agent can be our main result, but we have to show it side by side with the agent without the filter
+* Losing to rule bots is fine as long as we explain why (Part 9)
+* He recommends more random seeds if we have the compute
+
+### Decisions I made
+
+- **Long runs in pieces, continuing from checkpoints**
+  - Why: look at the results, fix the settings, go on with the same model instead of starting from zero
+  - Alternatives considered: one long run per seed (82 hours for the curriculum)
+  - Status: provisional (needs team OK)
+
+- **Death and draw -3 instead of -1, bomb_survived 0.3**
+  - Why: with -1, breaking a few crates and dying paid more than surviving
+  - Status: provisional (needs team OK)
+
+- **Danger map and safety filter as switches, off by default, using the rule bot's escape check**
+  - Why: every run before this either waited or blew itself up. The filter takes away only the moves with no way out, PPO still learns all the rest
+  - Alternatives considered: only the danger map (learned to never bomb, Part 6), only death -3 (Part 3)
+  - Status: OK'd by Teddy (29.11)
+
+- **Smaller PPO updates: n_epochs 4, batch 512, learning rate 1e-4**
+  - Why: in the curriculum logs the updates were way too big in the later stages (approx_kl about 0.2, clip fraction about 0.5)
+  - Status: provisional (needs team OK)
+
+- **No rule stage in the ablation, rule bots trained on separately**
+  - Why: in the curriculum and in death3 the rule stage wiped out the noisy25 wins
+  - Status: provisional (needs team OK)
+
+- **No-filter agent starts from the filter agent and stops at 3M**
+  - Why: from scratch it never bombs, and after the rule stage it stopped bombing again (Part 8)
+  - Status: provisional (needs team OK)
+
+- **Aggressive mix: kill 1.0, win 3.0, per step -0.003, noisy10 and rule alternating**
+  - Why: training only against rule bots taught the agent to hide
+  - Status: provisional (needs team OK)
+
+- **A timeout costs like a loss (-3) and ends the game, bomb_threat 0.2, gamma stays 0.99**
+  - Why: a timeout is a loss for us, and PPO saw it as "the game goes on"
+  - Alternatives considered: a reward for walking toward enemies (I said no, [Basel: your reason])
+  - Status: provisional (needs team OK)
+
+- **The filter agent is our main result, shown next to the no-filter agent**
+  - Why: it's the only agent that really plays, and the comparison shows what the filter does
+  - Status: OK'd by Teddy (29.11)
+
+### ANY OBJECTIONS ON:
+Please reply in the group if you disagree, otherwise these become team-agreed
+* The danger map and the filter reuse two private rule bot methods (`_possible_bombs`, `_escape_after_bomb`) read only.
+* Death, draw and timeout all at -3
+* The bigger kill and win rewards of the aggressive mix
+* The filter agent as the main result
+
+### AI-assisted parts
+* Claude Code wrote the code and the 118 new tests
+* The Claude supervisor wrote the specs, reviewed the plans, ran small test runs in the cloud (death -3, the danger map and the mask, the rule bot against rule bots), read the training logs, and verified on its own:
+  * every patch applied to a fresh copy of `main` with the full test suite
+  * default training is still the exact same model after Tasks 12, 13, 14 and 15 (every weight identical)
+  * loading a saved model gives exactly its weights and optimizer state
+  * the danger map against the engine on 974 game states, 0 mismatches
+  * that `main` on GitHub has exactly the verified code after each merge
+* I made the design calls, ran every training run on my laptop, and applied and merged the code
+
+### Open questions for the team
+* Confirm everything under "ANY OBJECTIONS ON"
+* **The stage 2 target** (70% wins against 3 rule bots): even the rule bot gets 0%. Do we change the target, for example to noisy10, and explain the rule bot result in the report like Teddy said?
+* **More seeds:** Teddy recommends more random seeds. My laptop does about one 5-seed experiment per night
+* both positions from the 25.11 entry are still open
+
+### Next task for whoever picks this up
+
+**Same open positions as last time: DQN and the final report** (see the 25.11 entry). What's new for them:
+
+**DQN.** To compare fairly with PPO it needs the same two switches: the danger map (`env.danger_obs`) and the filter (`env.action_mask`), with and without, on the same evaluation protocol (`rl/eval_protocol.py`, 5 levels x 200 games). Expect the same thing as PPO without the filter: it learns to not bomb.
+
+**The final report.** The main result is now the filter agent next to the no-filter agent (the table in Part 9), with the rule bot result to explain why nobody beats rule bots. The filter is "shielding" (Alshiekh et al. 2018), that's a starting point for the literature review. All the run folders are on my laptop, I can zip any of them.
+
 ## 2026-11-25 Stage 2 of the project: PPO tools, GPU training, reward terms, curriculum and the first PPO experiment (Tasks 8 to 11, E2)
 
 **Author:** Basel Swaid  
