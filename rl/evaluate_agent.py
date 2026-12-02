@@ -67,6 +67,20 @@ def run_settings(run_dir: Path) -> dict:
             "action_mask": env.get("action_mask", "off")}
 
 
+def run_trap_bomb(run_dir: Path) -> bool:
+    """Whether a PPO run trained with the trap (Task 16, ``env.trap_bomb``).
+
+    Read from the run's ``config.json`` like ``run_settings``; a run from
+    before Task 16, or a folder without a readable ``config.json``: False.
+    """
+    try:
+        config = json.loads((Path(run_dir) / "config.json").read_text(encoding="utf-8"))
+        env = config.get("env", {}) if isinstance(config, dict) else {}
+    except (OSError, ValueError):
+        env = {}
+    return isinstance(env, dict) and env.get("trap_bomb", False) is True
+
+
 def detect_kind(run_dir: Path) -> str:
     if (run_dir / "q_table.npz").exists():
         return "tabular"
@@ -99,13 +113,18 @@ class ModelPolicy:
     ``action_mask`` (Task 13): a safety filter mode of ``rl.safety`` for a
     ``MaskablePPO`` model; the mask is computed from ``state`` and passed to
     ``predict``. ``None`` or ``"off"`` (default): exactly the call before.
+    ``trap_bomb`` (Task 16): the trap on top of that filter (``rl.safety``);
+    it needs a filter. False (default): as before.
     """
 
     def __init__(self, model, deterministic: bool = True,
-                 action_mask: str | None = None) -> None:
+                 action_mask: str | None = None, trap_bomb: bool = False) -> None:
+        from rl.safety import check_trap_bomb
+        check_trap_bomb("off" if action_mask is None else action_mask, trap_bomb)
         self.model = model
         self.deterministic = deterministic
         self.action_mask = None if action_mask == "off" else action_mask
+        self.trap_bomb = trap_bomb
 
     def reset(self) -> None:
         pass
@@ -115,7 +134,7 @@ class ModelPolicy:
             action, _ = self.model.predict(obs, deterministic=self.deterministic)
             return int(action)
         from rl.safety import action_mask
-        masks = action_mask(state, AGENT_ID, self.action_mask)
+        masks = action_mask(state, AGENT_ID, self.action_mask, self.trap_bomb)
         if is_maskable(self.model):
             action, _ = self.model.predict(obs, deterministic=self.deterministic,
                                            action_masks=masks)
@@ -156,8 +175,8 @@ class PPOPolicy(ModelPolicy):
     """
 
     def __init__(self, path: Path, deterministic: bool = True,
-                 action_mask: str | None = None) -> None:
-        super().__init__(load_ppo_model(path), deterministic, action_mask)
+                 action_mask: str | None = None, trap_bomb: bool = False) -> None:
+        super().__init__(load_ppo_model(path), deterministic, action_mask, trap_bomb)
 
 
 def check_observation(model, danger_obs: bool, path) -> None:
@@ -435,7 +454,8 @@ def main(argv: list | None = None) -> tuple[Path, dict]:
         policy = TabularPolicy(QTable.load(run / "q_table.npz"), args.first_seed)
     else:
         trained = run_settings(run)  # Task 13: play as it trained
-        policy = PPOPolicy(run / "model.zip", action_mask=trained["action_mask"])
+        policy = PPOPolicy(run / "model.zip", action_mask=trained["action_mask"],
+                           trap_bomb=run_trap_bomb(run))  # Task 16
         check_observation(policy.model, trained["danger_obs"], run / "model.zip")
 
     settings = {"run": str(run), "kind": kind, "stage": stage, "games": args.games,

@@ -86,7 +86,9 @@ Safety filter (Task 13, ``EnvConfig.action_mask``, ``"off"`` by default):
 with ``"board"`` or ``"cautious"`` the model is sb3-contrib's
 ``MaskablePPO`` (same network, same settings), the training envs give the
 allowed actions of ``rl.safety`` each step and the policy only samples among
-them; the evaluation during training uses the same mask. With ``"off"`` the
+them; the evaluation during training uses the same mask. ``EnvConfig.trap_bomb``
+(Task 16) adds the trap on top (``rl.safety``), in training and in the
+evaluation during training. With ``"off"`` the
 model is the same ``PPO`` as before and sb3-contrib is not even imported.
 ``meta.json`` gets ``algorithm`` (``"PPO"`` or ``"MaskablePPO"``).
 The danger map (Task 13, ``EnvConfig.danger_obs``) only changes the
@@ -145,7 +147,7 @@ from rl.evaluate_agent import (
 from rl.init_model import inspect_init_model, load_init_model
 from rl.networks import SmallGridCNN
 from rl.priority import raise_priority
-from rl.safety import check_mask_mode
+from rl.safety import check_mask_mode, check_trap_bomb
 from rl.run_logging import RunLog, new_run_dir, write_json
 from rl.seeds import TrainingSeedGuard, check_training_seed, train_eval_seeds
 
@@ -310,8 +312,12 @@ def env_seed(cfg: PPOConfig, seed: int) -> int:
 
 
 def masked(cfg: PPOConfig) -> bool:
-    """Whether the run uses the safety filter, so ``MaskablePPO`` (Task 13)."""
+    """Whether the run uses the safety filter, so ``MaskablePPO`` (Task 13).
+
+    Also refuses ``env.trap_bomb`` without a filter (Task 16).
+    """
     check_mask_mode(cfg.env.action_mask)
+    check_trap_bomb(cfg.env.action_mask, cfg.env.trap_bomb)
     return cfg.env.action_mask != "off"
 
 
@@ -509,6 +515,7 @@ class TrainingEvalCallback(BaseCallback):
         self.seeds = train_eval_seeds(cfg.eval_games)
         self.env = BombermanGymEnv(eval_opponents(cfg), cfg.env)
         self.action_mask = cfg.env.action_mask  # Task 13: the run's safety filter
+        self.trap_bomb = cfg.env.trap_bomb  # Task 16: and its trap
         self.next_at = cfg.eval_every
         self.last_at: int | None = None
         self.started = time.perf_counter()
@@ -525,7 +532,8 @@ class TrainingEvalCallback(BaseCallback):
         began = time.perf_counter()
         per_game: list = []
         totals = evaluate_seeds(self.env, ModelPolicy(self.model, deterministic=True,
-                                                      action_mask=self.action_mask),
+                                                      action_mask=self.action_mask,
+                                                      trap_bomb=self.trap_bomb),
                                 self.seeds, per_game)
         now = time.perf_counter()
         row = curve_row(timesteps, totals, now - began, now - self.started)

@@ -176,6 +176,12 @@ Two variants of a plan, the filter's ablation:
 python -m rl.eval_protocol --run runs/<ppo run folder> --action-mask off
 ```
 
+`trap_bomb` (Task 16, `env`, false by default) sits on top of the filter and needs it on. When BOMB is allowed and the bomb would take away a living opponent's last way out (it could escape before the bomb and can't after it, by the same escape check), BOMB is the only allowed action. `--trap-bomb off` evaluates a trap-trained agent with its filter but without the trap, `--trap-bomb on` adds it; the default `run` uses what it trained with. `eval.json` records `trap_bomb` and `trained_trap_bomb`. The check treats crates as permanent, like the rule bot, so a trapped opponent can still get out when an earlier blast opens a crate.
+
+```text
+python -m rl.eval_protocol --run runs/<ppo run folder> --trap-bomb off
+```
+
 The filter costs time (it runs the escape search for every action, every tick). Check `time/fps` in `progress.csv` after the first minutes of a run.
 
 ## Tests

@@ -65,6 +65,12 @@ class EnvConfig:
     # which the agent has no way out are masked and training uses
     # sb3-contrib's MaskablePPO instead of PPO (``rl.train_ppo``).
     action_mask: str = "off"
+    # Task 16: the trap, on top of the safety filter. When BOMB is allowed and
+    # the bomb would take away a living opponent's last way out, BOMB is the
+    # only allowed action (``rl.safety.traps_opponent``). Needs
+    # ``action_mask`` other than "off". False (default) = exactly the
+    # behaviour before.
+    trap_bomb: bool = False
 
 
 @dataclass(frozen=True)
