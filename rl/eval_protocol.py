@@ -36,6 +36,13 @@ before). ``--action-mask`` overrides the filter for an ablation:
 action probabilities without the masked actions). The default ``run`` is
 what it trained with. ``eval.json`` and ``config.json`` record the danger
 map, the filter used, the filter it trained with and the algorithm.
+
+Task 16: the same for the trap (``env.trap_bomb``). ``--trap-bomb``
+overrides it: ``off`` plays a trap-trained agent with its filter but
+without the trap, ``on`` adds the trap (it needs a filter). The default
+``run`` uses the trap the run trained with, and none when the filter is
+switched off. ``eval.json`` and ``config.json`` record ``trap_bomb`` and
+``trained_trap_bomb``.
 """
 
 import argparse
@@ -55,14 +62,18 @@ from rl.evaluate_agent import (
     evaluate_full,
     is_maskable,
     run_settings,
+    run_trap_bomb,
 )
-from rl.safety import MASK_MODES, check_mask_mode
+from rl.safety import MASK_MODES, check_mask_mode, check_trap_bomb
 from rl.run_logging import RunLog, new_run_dir, write_json
 from rl.seeds import eval_seeds
 
 LEVELS = tuple(LADDER)
 # ``--action-mask``: "run" = the filter the run trained with (Task 13).
 ACTION_MASK_CHOICES = ("run", *MASK_MODES)
+# ``--trap-bomb`` (Task 16): "run" = the trap the run trained with, if the
+# filter played with is on; "on" / "off" for the ablation.
+TRAP_BOMB_CHOICES = ("run", "on", "off")
 DEFAULT_GAMES = 200
 
 COUNT_FIELDS = ("games", "win", "loss", "draw", "timeout", "self_kills", "kills",
@@ -149,11 +160,13 @@ def run_protocol(run: str | Path, *, games: int = DEFAULT_GAMES, seed_offset: in
                  deterministic: bool = True, levels=LEVELS,
                  runs_dir: str | Path | None = None, argv: list | None = None,
                  quiet: bool = False, max_steps: int | None = None,
-                 action_mask: str = "run") -> tuple[Path, list]:
+                 action_mask: str = "run", trap_bomb: str = "run") -> tuple[Path, list]:
     """Evaluate the PPO run folder ``run``; return the results folder and its rows.
 
     ``action_mask`` (Task 13): ``"run"`` (default) plays with the filter the
-    run trained with, or one of ``rl.safety.MASK_MODES``.
+    run trained with, or one of ``rl.safety.MASK_MODES``. ``trap_bomb``
+    (Task 16): ``"run"`` (default) the trap it trained with (off when the
+    filter played with is off), or ``"on"`` / ``"off"``.
 
     ``max_steps`` is only for tests (short games); the protocol itself, and
     its command line, always use ``EnvConfig().max_steps``.
@@ -169,9 +182,15 @@ def run_protocol(run: str | Path, *, games: int = DEFAULT_GAMES, seed_offset: in
         check_mask_mode(action_mask)
     mask = trained["action_mask"] if action_mask == "run" else action_mask
     check_mask_mode(mask)
+    if trap_bomb not in TRAP_BOMB_CHOICES:
+        raise ValueError(f"unknown trap_bomb {trap_bomb!r}; choose from {list(TRAP_BOMB_CHOICES)}")
+    trained_trap = run_trap_bomb(run)
+    trap = (trained_trap and mask != "off") if trap_bomb == "run" else trap_bomb == "on"
+    check_trap_bomb(mask, trap)
     seeds = eval_seeds(games, seed_offset)
     max_steps = max_steps or EnvConfig().max_steps
-    policy = PPOPolicy(run / "model.zip", deterministic=deterministic, action_mask=mask)
+    policy = PPOPolicy(run / "model.zip", deterministic=deterministic, action_mask=mask,
+                       trap_bomb=trap)
     check_observation(policy.model, trained["danger_obs"], run / "model.zip")
     settings = {"run": str(run), "kind": "ppo", "protocol": "all ladder levels",
                 "levels": list(levels), "games_per_level": games,
@@ -182,6 +201,7 @@ def run_protocol(run: str | Path, *, games: int = DEFAULT_GAMES, seed_offset: in
                 {level: seeds.start + i for i, level in enumerate(levels)},
                 "danger_obs": trained["danger_obs"], "action_mask": mask,
                 "trained_action_mask": trained["action_mask"],
+                "trap_bomb": trap, "trained_trap_bomb": trained_trap,
                 "algorithm": "MaskablePPO" if is_maskable(policy.model) else "PPO"}
     out = new_run_dir("eval-protocol", seeds.start, runs_dir)
     with RunLog(out, "eval-protocol", seeds.start, settings,
@@ -200,7 +220,8 @@ def run_protocol(run: str | Path, *, games: int = DEFAULT_GAMES, seed_offset: in
         print(f"Protocol for {run}: {settings['policy']} policy, {games} games per level, "
               f"seeds {seeds.start:,} to {seeds.stop - 1:,}, max {max_steps} steps, "
               f"danger map {'on' if trained['danger_obs'] else 'off'}, "
-              f"safety filter {mask} (trained with {trained['action_mask']})")
+              f"safety filter {mask} (trained with {trained['action_mask']}), "
+              f"trap {'on' if trap else 'off'} (trained {'on' if trained_trap else 'off'})")
         print_rows(rows)
         print(f"results folder: {out}")
     return out, rows
@@ -245,12 +266,15 @@ def main(argv: list | None = None) -> tuple[Path, list]:
     parser.add_argument("--action-mask", choices=ACTION_MASK_CHOICES, default="run",
                         help="safety filter to play with (default run: what it trained "
                              "with; off / board / cautious for the ablation)")
+    parser.add_argument("--trap-bomb", choices=TRAP_BOMB_CHOICES, default="run",
+                        help="Task 16 trap to play with (default run: what it trained "
+                             "with; on / off for the ablation; on needs a filter)")
     args = parser.parse_args(argv)
     try:
         return run_protocol(args.run, games=args.games, seed_offset=args.seed_offset,
                             deterministic=not args.stochastic, levels=tuple(args.levels),
                             runs_dir=args.runs_dir, argv=argv,
-                            action_mask=args.action_mask)
+                            action_mask=args.action_mask, trap_bomb=args.trap_bomb)
     except ValueError as error:
         parser.error(str(error))
 

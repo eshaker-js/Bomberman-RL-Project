@@ -12,7 +12,7 @@ a JSON file; the command-line options override single values on top
 (``--timesteps`` is ``total_timesteps``). Training uses ``n_envs`` copies of
 ``BombermanGymEnv`` (``GAME_RULES``, random crates, three NPCs of
 ``PPOConfig.opponents``: a ladder level, or ``"idle"``, three bots that always
-WAIT, Task 11) on the CPU, and the small CNN of ``rl.networks``
+WAIT, Task 11, or a mixed table of 1-3 ladder levels in random seats, Task 16) on the CPU, and the small CNN of ``rl.networks``
 (on ``PPOConfig.device``, the CPU by default).
 Training never plays an evaluation seed (``rl.seeds``).
 
@@ -86,7 +86,9 @@ Safety filter (Task 13, ``EnvConfig.action_mask``, ``"off"`` by default):
 with ``"board"`` or ``"cautious"`` the model is sb3-contrib's
 ``MaskablePPO`` (same network, same settings), the training envs give the
 allowed actions of ``rl.safety`` each step and the policy only samples among
-them; the evaluation during training uses the same mask. With ``"off"`` the
+them; the evaluation during training uses the same mask. ``EnvConfig.trap_bomb``
+(Task 16) adds the trap on top (``rl.safety``), in training and in the
+evaluation during training. With ``"off"`` the
 model is the same ``PPO`` as before and sb3-contrib is not even imported.
 ``meta.json`` gets ``algorithm`` (``"PPO"`` or ``"MaskablePPO"``).
 The danger map (Task 13, ``EnvConfig.danger_obs``) only changes the
@@ -131,7 +133,13 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from agents.idle_bot import TRAINING_ONLY_OPPONENTS
 from agents.noisy_bot import LADDER
-from rl.bomberman_env import REWARD_TERMS, BombermanGymEnv, reward_terms
+from rl.bomberman_env import (
+    REWARD_TERMS,
+    BombermanGymEnv,
+    is_table,
+    opponents_name,
+    reward_terms,
+)
 from rl.config import EnvConfig, PPOConfig, config_to_dict, load_config
 from rl.curriculum import check_stages, stage_seed
 from rl.devices import DEVICES, GPU_REPRODUCIBILITY, check_device, gpu_info
@@ -145,7 +153,7 @@ from rl.evaluate_agent import (
 from rl.init_model import inspect_init_model, load_init_model
 from rl.networks import SmallGridCNN
 from rl.priority import raise_priority
-from rl.safety import check_mask_mode
+from rl.safety import check_mask_mode, check_trap_bomb
 from rl.run_logging import RunLog, new_run_dir, write_json
 from rl.seeds import TrainingSeedGuard, check_training_seed, train_eval_seeds
 
@@ -243,7 +251,7 @@ class EnvFactory:
     worker raises its own priority first (Windows children don't inherit it).
     """
 
-    opponents: str
+    opponents: str | tuple
     env: EnvConfig
     high_priority: bool = False
 
@@ -272,6 +280,10 @@ def check_eval_opponents(cfg: PPOConfig) -> None:
     if cfg.eval_opponents is not None and cfg.eval_opponents not in LADDER:
         raise ValueError(f"unknown eval_opponents {cfg.eval_opponents!r}; "
                          f"choose from {list(LADDER)} or null (= opponents)")
+    if cfg.eval_opponents is None and is_table(cfg.opponents):
+        raise ValueError(f"opponents {list(cfg.opponents)} is a mixed table (Task 16) and "
+                         f"the evaluation during training plays one ladder level: set "
+                         f"eval_opponents to a ladder level {list(LADDER)}")
     if cfg.eval_opponents is None and cfg.opponents in TRAINING_ONLY_OPPONENTS:
         raise ValueError(f"opponents {cfg.opponents!r} is a training-only opponent and "
                          f"the evaluation during training never plays it: set "
@@ -310,8 +322,12 @@ def env_seed(cfg: PPOConfig, seed: int) -> int:
 
 
 def masked(cfg: PPOConfig) -> bool:
-    """Whether the run uses the safety filter, so ``MaskablePPO`` (Task 13)."""
+    """Whether the run uses the safety filter, so ``MaskablePPO`` (Task 13).
+
+    Also refuses ``env.trap_bomb`` without a filter (Task 16).
+    """
     check_mask_mode(cfg.env.action_mask)
+    check_trap_bomb(cfg.env.action_mask, cfg.env.trap_bomb)
     return cfg.env.action_mask != "off"
 
 
@@ -509,6 +525,7 @@ class TrainingEvalCallback(BaseCallback):
         self.seeds = train_eval_seeds(cfg.eval_games)
         self.env = BombermanGymEnv(eval_opponents(cfg), cfg.env)
         self.action_mask = cfg.env.action_mask  # Task 13: the run's safety filter
+        self.trap_bomb = cfg.env.trap_bomb  # Task 16: and its trap
         self.next_at = cfg.eval_every
         self.last_at: int | None = None
         self.started = time.perf_counter()
@@ -525,7 +542,8 @@ class TrainingEvalCallback(BaseCallback):
         began = time.perf_counter()
         per_game: list = []
         totals = evaluate_seeds(self.env, ModelPolicy(self.model, deterministic=True,
-                                                      action_mask=self.action_mask),
+                                                      action_mask=self.action_mask,
+                                                      trap_bomb=self.trap_bomb),
                                 self.seeds, per_game)
         now = time.perf_counter()
         row = curve_row(timesteps, totals, now - began, now - self.started)
@@ -605,9 +623,13 @@ class StagedCallbacks(CallbackList):
             super()._on_training_end()
 
 
-def stage_checkpoint_name(index: int, opponents: str, timesteps: int) -> str:
-    """``stage<index>_<opponents>_<cumulative steps>.zip``, e.g. ``stage0_idle_2000000.zip``."""
-    return f"stage{index}_{opponents}_{timesteps}.zip"
+def stage_checkpoint_name(index: int, opponents, timesteps: int) -> str:
+    """``stage<index>_<opponents>_<cumulative steps>.zip``, e.g. ``stage0_idle_2000000.zip``.
+
+    A mixed table (Task 16) is named by its levels joined with ``+``, e.g.
+    ``stage1_rule+noisy10+noisy10_1000000.zip``.
+    """
+    return f"stage{index}_{opponents_name(opponents)}_{timesteps}.zip"
 
 
 def run_stages(model: PPO, cfg: PPOConfig, seed: int, callback: StagedCallbacks,

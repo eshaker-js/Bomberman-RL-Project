@@ -65,6 +65,12 @@ class EnvConfig:
     # which the agent has no way out are masked and training uses
     # sb3-contrib's MaskablePPO instead of PPO (``rl.train_ppo``).
     action_mask: str = "off"
+    # Task 16: the trap, on top of the safety filter. When BOMB is allowed and
+    # the bomb would take away a living opponent's last way out, BOMB is the
+    # only allowed action (``rl.safety.traps_opponent``). Needs
+    # ``action_mask`` other than "off". False (default) = exactly the
+    # behaviour before.
+    trap_bomb: bool = False
 
 
 @dataclass(frozen=True)
@@ -87,11 +93,13 @@ class TabularConfig:
 class Stage:
     """One curriculum stage (Task 11): train against ``opponents`` for ``timesteps`` steps.
 
-    ``opponents`` is a ladder level or ``"idle"``; ``timesteps`` is a whole
-    number of rollouts (``n_envs x n_steps``). See ``rl.curriculum``.
+    ``opponents`` is a ladder level or ``"idle"``, or (Task 16) a mixed
+    table: a tuple of 1-3 ladder levels, one bot each, for example
+    ``("rule", "noisy10", "noisy10")`` (a list in JSON). ``timesteps`` is a
+    whole number of rollouts (``n_envs x n_steps``). See ``rl.curriculum``.
     """
 
-    opponents: str
+    opponents: str | tuple[str, ...]
     timesteps: int
 
 
@@ -100,7 +108,10 @@ class PPOConfig:
     """PPO (Stable-Baselines3) on the full-game wrapper (v0). See ``rl.train_ppo``."""
 
     total_timesteps: int = 10_000  # v0: smoke-run size; real runs override it
-    opponents: str = "random"  # v0: ladder level of the three NPCs, or "idle" (Task 11, training only)
+    # v0: ladder level of the three NPCs, or "idle" (Task 11, training only),
+    # or a mixed table (Task 16): a tuple of 1-3 ladder levels (a list in
+    # JSON) that needs ``eval_opponents`` set. See ``rl.bomberman_env``.
+    opponents: str | tuple[str, ...] = "random"
     n_envs: int = 8  # v0: parallel envs (DummyVecEnv)
     n_steps: int = 256  # v0: steps per env per rollout (8 x 256 = 2048)
     batch_size: int = 256  # v0
@@ -194,6 +205,8 @@ def apply_overrides(config, overrides: dict):
 OPTIONAL_STR = str | None
 # A field declared ``float | None`` (Task 15: ``RewardConfig.timeout``).
 OPTIONAL_FLOAT = float | None
+# A field declared ``str | tuple[str, ...]`` (Task 16: ``PPOConfig.opponents``).
+OPPONENTS = str | tuple[str, ...]
 # A field declared as a tuple of stages (Task 11: ``PPOConfig.stages``).
 STAGES = tuple[Stage, ...]
 STAGE_KEYS = ("opponents", "timesteps")
@@ -217,13 +230,26 @@ def _stages(key: str, value) -> tuple:
         if set(stage) != set(STAGE_KEYS):
             raise KeyError(f"{key}[{index}] needs exactly the keys {list(STAGE_KEYS)}, "
                            f"got {sorted(stage)}")
-        opponents, timesteps = stage["opponents"], stage["timesteps"]
-        if not isinstance(opponents, str):
-            raise TypeError(f"{key}[{index}].opponents expects str, got {opponents!r}")
+        opponents = _opponents(f"{key}[{index}].opponents", stage["opponents"])
+        timesteps = stage["timesteps"]
         if isinstance(timesteps, bool) or not isinstance(timesteps, int):
             raise TypeError(f"{key}[{index}].timesteps expects int, got {timesteps!r}")
         stages.append(Stage(opponents, timesteps))
     return tuple(stages)
+
+
+def _opponents(key: str, value):
+    """``value`` as opponents: a name, or a non-empty list of names as a tuple (Task 16).
+
+    Only the form is checked here; the names are checked where they are
+    used (``rl.curriculum.check_stages``, ``rl.bomberman_env``).
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (list, tuple)) and value and all(isinstance(v, str) for v in value):
+        return tuple(value)
+    raise TypeError(f"config key {key!r} expects a name or a non-empty list of names, "
+                    f"got {value!r}")
 
 
 def _checked(key: str, current, value, declared=None):
@@ -237,6 +263,8 @@ def _checked(key: str, current, value, declared=None):
     """
     if declared == STAGES:
         return _stages(key, value)
+    if declared == OPPONENTS:
+        return _opponents(key, value)
     if declared == OPTIONAL_STR:
         if value is None or isinstance(value, str):
             return value

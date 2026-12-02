@@ -112,6 +112,8 @@ Curriculum: `stages` trains the same model against each stage's opponents in tur
 python -m rl.run_ppo_seeds experiments/ppo/curriculum.json
 ```
 
+Mixed table (Task 16): a stage's `opponents` (or the run's) can also be a list of 1 to 3 ladder levels, one bot each, for example `{"opponents": ["rule", "noisy10", "noisy10"], "timesteps": 499712}`. Each game the bots take random NPC seats (drawn from the game's seed, so the same seed always gives the same seats), and a seat without a bot waits. Such a run must set `eval_opponents`, since the evaluation plays one ladder level. The stage checkpoint is named with the levels joined by `+`, for example `stage1_rule+noisy10+noisy10_999424.zip`.
+
 ### Training on the GPU
 
 Training runs on the CPU unless you ask for the GPU (`PPOConfig.device`, `"cpu"` by default). Only training uses the GPU: evaluation and loading a saved model always run on the CPU, whichever device trained it.
@@ -174,6 +176,12 @@ Two variants of a plan, the filter's ablation:
 
 ```text
 python -m rl.eval_protocol --run runs/<ppo run folder> --action-mask off
+```
+
+`trap_bomb` (Task 16, `env`, false by default) sits on top of the filter and needs it on. When BOMB is allowed and the bomb would take away a living opponent's last way out (it could escape before the bomb and can't after it, by the same escape check), BOMB is the only allowed action. `--trap-bomb off` evaluates a trap-trained agent with its filter but without the trap, `--trap-bomb on` adds it; the default `run` uses what it trained with. `eval.json` records `trap_bomb` and `trained_trap_bomb`. The check treats crates as permanent, like the rule bot, so a trapped opponent can still get out when an earlier blast opens a crate.
+
+```text
+python -m rl.eval_protocol --run runs/<ppo run folder> --trap-bomb off
 ```
 
 The filter costs time (it runs the escape search for every action, every tick). Check `time/fps` in `progress.csv` after the first minutes of a run.
