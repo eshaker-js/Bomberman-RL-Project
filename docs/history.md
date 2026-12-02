@@ -2,6 +2,70 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-02 Stage 2 of the project: timeout and bomb_threat runs, the trap and the mixed table (Task 16), and the t19 run
+
+**Author:** Basel Swaid  
+**Commits:** `040ce3c` (Task 16 stage 1 trap mask) `0979315` (stage 2 mixed opponent table) `075ac02` (merge PR #19)  
+**Tests:** 787 passing (751 before + 36 new). 4 of them need an NVIDIA GPU and are skipped without one
+
+### Start here (the short version)
+* **Still 0 wins against rule bots.** Two more reward tries (t17, t18) moved the agent between hiding and dying, but it never wins
+* **t17 shows reward hacking.** The bomb_threat bonus got farmed: about 55 bombs per game next to rule bots, almost no kills, and a timeout game paid more than a win
+* **t18 shows death got too cheap.** Timeout -3 without the bonus made dying mid-game cheaper than surviving, so losses doubled and kills didn't go up
+* **The real reason:** against noisy bots our wins come from the bots dying on their own. The agent never had to learn to kill, and rule bots never die by accident
+* **Task 16 (merged today):** a trap on top of the safety filter (forced bomb when it takes away an enemy's last way out) and training tables with mixed bots (1 rule bot + 2 noisy10)
+* **t19 starts tonight** with both, plus kill 3 and timeout -1. No results yet, they go in the next entry
+
+### Part 1: t17, timeout -3 and bomb_threat 0.2 (29 to 30.11 night)
+* The aggressive mix settings plus the two Task 15 terms, seeds 0 and 1 from the filter agents of the ablation (same start as the aggressive mix, so it's a clean comparison). Plan folder `runs/20261129-211508-889227_ppo-plan_seed0`, 29.11 23:15 to 30.11 03:33
+* Results, mean over seeds 0 and 1:
+
+  | Agent | wins vs rule | loss | timeout | self-kills | kills per game vs rule | wins vs noisy10 |
+  |---|---|---|---|---|---|---|
+  | filter + aggressive mix | 0.25 | 14.8 | 84.5 | 12.8 | 0.07 | 95.0 |
+  | t17 | 0.75 | 30.3 | 69.0 | 20.0 | 0.24 | 90.0 |
+
+* **It farmed the bonus.** In the rule stages it placed about 55 bombs per game with a rule bot in range and got 0.12 kills. A timeout game against rule bots paid +10.5 in total (about +15 of it bomb_threat), more than a win against noisy10 (+8.8)
+* Seeds 2 to 4 of t17 were stopped so the GPU could go to t18
+
+### Part 2: t18, timeout -3 only (1 to 2.12 night)
+* t17 with bomb_threat 0, everything else the same. Plan folder `runs/20261201-210552-655315_ppo-plan_seed0`, 1.12 23:05 to 2.12 03:35
+* Results, mean over seeds 0 and 1:
+
+  | Agent | wins vs rule | loss | timeout | self-kills | kills per game vs rule |
+  |---|---|---|---|---|---|
+  | t17 | 0.75 | 30.3 | 69.0 | 20.0 | 0.24 |
+  | t18 | 0.0 | 32.0 | 67.8 | 16.5 | 0.06 |
+
+* Against noisy10, seed 1 stayed at 93% but seed 0 fell to 23.5%. In training both seeds won 92 to 93% of every noisy10 stage, so only seed 0's deterministic play broke (it gets stuck, even against random bots). A check with sampled moves runs before t19
+* **Dying became the cheap way out.** In the rule stages a timeout game paid about -5.05 and a loss at about step 350 about -2.83. So the agent learned to die mid-game, and kills stayed at 0.06
+* Only 2 wins against rule bots in about 3,500 rule-stage training games. There was nothing for the reward to point at
+
+### Part 3: why it never beats rule bots
+* Against noisy10 the agent wins 93% with about 0.5 kills per game, so most bots die by their own random moves. Against random and noisy50 it wins with 0.03 to 0.10 kills per game
+* Rule bots don't die by accident: the rule bot itself wins 0 of 100 games against 3 rule bots
+* So every reward change only moves the agent between hiding (timeouts) and dying (losses), because a win against rule bots almost never happens in training
+
+### Part 4: the trap (Task 16)
+* `env.trap_bomb` (off by default, needs the safety filter on): when a bomb is safe for the agent and it takes away a living enemy's last way out, BOMB is the only allowed action
+* Uses the same escape check as the filter, run from the enemy's cell: before the bomb the enemy can escape, after it the enemy can't. An enemy already doomed by another bomb doesn't count
+* Same timing as the engine: the new bomb only blocks movement from the next step
+* Limit: the check treats crates as permanent, so an enemy can still get out if an earlier blast opens a crate. In a cloud test with the rule bot playing our agent, 11 of 15 forced bombs killed the enemy within 6 steps
+* The evaluation plays every run with the trap it trained with. `python -m rl.eval_protocol --run <run> --trap-bomb off` plays a trap agent with its filter but without the trap, to see if it learned to hunt on its own
+* The trap costs almost no speed
+
+### Part 5: mixed tables (Task 16)
+* A training stage can now play a list of bots, for example `["rule", "noisy10", "noisy10"]`
+* Each game the bots get random seats (drawn from the game seed), so the rule bot isn't always in the same corner
+* Such a run must set `eval_opponents`, the evaluation still plays one ladder level
+* Why: the agent can only win against this table by actually killing the rule bot, and it should win often enough to learn from it
+* With plain names everything is exactly as before (checked: same `progress.csv` and model weights as main for a plain run and a filter run)
+
+### Part 6: t19, started tonight
+* t18 with kill 1 to 3, timeout -3 to -1 (so a timeout costs about the same as dying), the trap on, and every rule stage replaced by the mixed table. Noisy10 and mixed stages alternate, 12 x 500k, seeds 0 and 1 from the same filter agents. The eval during training and the final eval are still against 3 rule bots
+* For the report: no filter vs filter vs filter + trap, side by side
+* Results in the next entry
+
 ## 2026-11-29 Stage 2 of the project: continuing training, danger map and safety filter, timeout penalty, and the PPO runs from 25.11 to 29.11 (Tasks 12 to 15)
 
 **Author:** Basel Swaid  
