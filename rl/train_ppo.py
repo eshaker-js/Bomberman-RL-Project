@@ -12,7 +12,7 @@ a JSON file; the command-line options override single values on top
 (``--timesteps`` is ``total_timesteps``). Training uses ``n_envs`` copies of
 ``BombermanGymEnv`` (``GAME_RULES``, random crates, three NPCs of
 ``PPOConfig.opponents``: a ladder level, or ``"idle"``, three bots that always
-WAIT, Task 11) on the CPU, and the small CNN of ``rl.networks``
+WAIT, Task 11, or a mixed table of 1-3 ladder levels in random seats, Task 16) on the CPU, and the small CNN of ``rl.networks``
 (on ``PPOConfig.device``, the CPU by default).
 Training never plays an evaluation seed (``rl.seeds``).
 
@@ -133,7 +133,13 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from agents.idle_bot import TRAINING_ONLY_OPPONENTS
 from agents.noisy_bot import LADDER
-from rl.bomberman_env import REWARD_TERMS, BombermanGymEnv, reward_terms
+from rl.bomberman_env import (
+    REWARD_TERMS,
+    BombermanGymEnv,
+    is_table,
+    opponents_name,
+    reward_terms,
+)
 from rl.config import EnvConfig, PPOConfig, config_to_dict, load_config
 from rl.curriculum import check_stages, stage_seed
 from rl.devices import DEVICES, GPU_REPRODUCIBILITY, check_device, gpu_info
@@ -245,7 +251,7 @@ class EnvFactory:
     worker raises its own priority first (Windows children don't inherit it).
     """
 
-    opponents: str
+    opponents: str | tuple
     env: EnvConfig
     high_priority: bool = False
 
@@ -274,6 +280,10 @@ def check_eval_opponents(cfg: PPOConfig) -> None:
     if cfg.eval_opponents is not None and cfg.eval_opponents not in LADDER:
         raise ValueError(f"unknown eval_opponents {cfg.eval_opponents!r}; "
                          f"choose from {list(LADDER)} or null (= opponents)")
+    if cfg.eval_opponents is None and is_table(cfg.opponents):
+        raise ValueError(f"opponents {list(cfg.opponents)} is a mixed table (Task 16) and "
+                         f"the evaluation during training plays one ladder level: set "
+                         f"eval_opponents to a ladder level {list(LADDER)}")
     if cfg.eval_opponents is None and cfg.opponents in TRAINING_ONLY_OPPONENTS:
         raise ValueError(f"opponents {cfg.opponents!r} is a training-only opponent and "
                          f"the evaluation during training never plays it: set "
@@ -613,9 +623,13 @@ class StagedCallbacks(CallbackList):
             super()._on_training_end()
 
 
-def stage_checkpoint_name(index: int, opponents: str, timesteps: int) -> str:
-    """``stage<index>_<opponents>_<cumulative steps>.zip``, e.g. ``stage0_idle_2000000.zip``."""
-    return f"stage{index}_{opponents}_{timesteps}.zip"
+def stage_checkpoint_name(index: int, opponents, timesteps: int) -> str:
+    """``stage<index>_<opponents>_<cumulative steps>.zip``, e.g. ``stage0_idle_2000000.zip``.
+
+    A mixed table (Task 16) is named by its levels joined with ``+``, e.g.
+    ``stage1_rule+noisy10+noisy10_1000000.zip``.
+    """
+    return f"stage{index}_{opponents_name(opponents)}_{timesteps}.zip"
 
 
 def run_stages(model: PPO, cfg: PPOConfig, seed: int, callback: StagedCallbacks,

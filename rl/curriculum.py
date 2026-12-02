@@ -9,7 +9,7 @@ This module needs no torch or Stable-Baselines3, so the plan runner
 (``rl.run_ppo_seeds``) can refuse a bad plan before it starts.
 """
 
-from rl.bomberman_env import TRAINING_OPPONENTS
+from rl.bomberman_env import TRAINING_OPPONENTS, check_table, is_table
 from rl.seeds import check_training_seed
 
 
@@ -37,7 +37,7 @@ def check_stages(cfg, seed: int | None = None) -> None:
     """``ValueError`` unless ``cfg.stages`` fits the run. Nothing to check without stages.
 
     - every stage's ``opponents`` is a training opponent (a ladder level or
-      ``"idle"``) and its ``timesteps`` a positive whole number of rollouts
+      ``"idle"``) or a mixed table of 1-3 ladder levels (Task 16) and its ``timesteps`` a positive whole number of rollouts
       (``n_envs x n_steps``), so each stage ends exactly on a rollout;
     - the stages add up to ``total_timesteps``;
     - ``opponents`` equals the first stage's opponents, so ``config.json``
@@ -52,7 +52,12 @@ def check_stages(cfg, seed: int | None = None) -> None:
         return
     rollout = cfg.n_envs * cfg.n_steps
     for index, stage in enumerate(cfg.stages):
-        if stage.opponents not in TRAINING_OPPONENTS:
+        if is_table(stage.opponents):  # Task 16: a mixed table of ladder levels
+            try:
+                check_table(stage.opponents)
+            except ValueError as error:
+                raise ValueError(f"stages[{index}]: {error}") from None
+        elif stage.opponents not in TRAINING_OPPONENTS:
             raise ValueError(f"stages[{index}]: unknown opponents {stage.opponents!r}; "
                              f"choose from {list(TRAINING_OPPONENTS)}")
         if stage.timesteps < 1 or stage.timesteps % rollout:

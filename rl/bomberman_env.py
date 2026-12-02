@@ -16,6 +16,11 @@ Opponents (``opponents=``):
   NPCs 1, 2, 3 in list order. The engine always has three NPCs, so **an NPC
   without a controller always WAITs**: it stays alive until a blast kills
   it, and the gate only opens once it is dead;
+- a mixed table (Task 16): a list of 1-3 ladder level names, for example
+  ``["rule", "noisy10", "noisy10"]``: one fresh bot per name. Each episode
+  the bots take random NPC seats, drawn from the episode seed (``table_seats``),
+  so no bot always starts in the same corner; a seat without a bot WAITs as
+  above;
 - ``None`` or ``[]``: single-player. The gate never opens without NPCs, so a
   single-player episode can only end in death (``"loss"``) or truncation.
 
@@ -34,6 +39,8 @@ timeout penalty and is ``terminated``: the game really ends there, as a
 loss would. ``info["outcome"]`` stays ``None``, so evaluation still counts
 it as a timeout.
 """
+
+import random
 
 import gymnasium as gym
 import numpy as np
@@ -68,10 +75,53 @@ _SEED_BOUND = 2**31 - 1
 TRAINING_OPPONENTS = (*LADDER, *TRAINING_ONLY_OPPONENTS)
 
 
+def is_table(opponents) -> bool:
+    """Whether ``opponents`` is a mixed table (Task 16): a non-empty list or tuple of names."""
+    return (isinstance(opponents, (list, tuple)) and len(opponents) > 0
+            and all(isinstance(name, str) for name in opponents))
+
+
+def check_table(opponents) -> None:
+    """``ValueError`` unless the mixed table ``opponents`` has 1-3 ladder level names.
+
+    Training-only opponents (``"idle"``) can't sit at a mixed table.
+    """
+    if not 1 <= len(opponents) <= len(NPC_IDS):
+        raise ValueError(f"a mixed table has 1 to {len(NPC_IDS)} bots, got {len(opponents)}")
+    unknown = [name for name in opponents if name not in LADDER]
+    if unknown:
+        raise ValueError(f"unknown bots {unknown} in the table {list(opponents)}; "
+                         f"choose ladder levels {list(LADDER)}")
+
+
+def opponents_name(opponents) -> str:
+    """A short name for folders and logs: the level, or a table's levels joined by ``+``."""
+    if isinstance(opponents, str):
+        return opponents
+    return "+".join(opponents)
+
+
+def table_seats(episode_seed: int, count: int) -> list:
+    """The NPC seats of a mixed table's ``count`` bots in one episode, in table order.
+
+    Drawn from its own ``random.Random`` seeded by a string of the episode
+    seed (hashed with SHA-512, so the same on every run and machine), so the
+    bots' and the engine's random numbers are untouched.
+    """
+    return random.Random(f"seats:{int(episode_seed)}").sample(NPC_IDS, count)
+
+
 def resolve_opponents(opponents) -> tuple[bool, dict]:
-    """``(with_npcs, {npc_id: controller})`` for an ``opponents`` argument."""
+    """``(with_npcs, {npc_id: controller})`` for an ``opponents`` argument.
+
+    A mixed table's bots get NPCs 1, 2, ... in table order here; the env
+    moves them to the episode's seats on every reset.
+    """
     if opponents is None:
         return False, {}
+    if is_table(opponents):
+        check_table(opponents)
+        return True, {npc_id: make_bot(name) for npc_id, name in zip(NPC_IDS, opponents)}
     if isinstance(opponents, str):
         if opponents in TRAINING_ONLY_OPPONENTS:
             factory = TRAINING_ONLY_OPPONENTS[opponents]
@@ -270,6 +320,8 @@ class BombermanGymEnv(gym.Env):
         check_mask_mode(self.config.action_mask)
         check_trap_bomb(self.config.action_mask, self.config.trap_bomb)
         with_npcs, self.controllers = resolve_opponents(opponents)
+        # Task 16: a mixed table's bots, in table order, to reseat each episode.
+        self._table_bots = list(self.controllers.values()) if is_table(opponents) else None
         self.engine = BombermanEnv(with_npcs=with_npcs, random_crates=True, **GAME_RULES)
         self.action_space = spaces.Discrete(len(ACTIONS))
         self.observation_space = spaces.Box(0.0, 1.0, shape=observation_shape(self.config),
@@ -284,6 +336,9 @@ class BombermanGymEnv(gym.Env):
         else:
             self.episode_seed = int(self.np_random.integers(0, _SEED_BOUND))
         self._state = self.engine.reset(seed=self.episode_seed)
+        if self._table_bots is not None:
+            seats = table_seats(self.episode_seed, len(self._table_bots))
+            self.controllers = dict(zip(seats, self._table_bots))
         for npc_id, controller in self.controllers.items():
             controller.reset(bot_seed(self.episode_seed, npc_id))
         info = {"outcome": None, "steps": 0, "events": [],

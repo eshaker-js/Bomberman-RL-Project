@@ -112,6 +112,8 @@ Curriculum: `stages` trains the same model against each stage's opponents in tur
 python -m rl.run_ppo_seeds experiments/ppo/curriculum.json
 ```
 
+Mixed table (Task 16): a stage's `opponents` (or the run's) can also be a list of 1 to 3 ladder levels, one bot each, for example `{"opponents": ["rule", "noisy10", "noisy10"], "timesteps": 499712}`. Each game the bots take random NPC seats (drawn from the game's seed, so the same seed always gives the same seats), and a seat without a bot waits. Such a run must set `eval_opponents`, since the evaluation plays one ladder level. The stage checkpoint is named with the levels joined by `+`, for example `stage1_rule+noisy10+noisy10_999424.zip`.
+
 ### Training on the GPU
 
 Training runs on the CPU unless you ask for the GPU (`PPOConfig.device`, `"cpu"` by default). Only training uses the GPU: evaluation and loading a saved model always run on the CPU, whichever device trained it.
