@@ -2,6 +2,165 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-05 Stage 2 of the project: first wins against rule bots (t19), the harder table (t20), and training without the trap (t21, t22)
+
+**Author:** Basel Swaid  
+**Commits:** none new. No code changed after Task 16, every run here is on main `df6607f` (Tasks 17 and 18 were only plan files and evals)  
+**Tests:** 787 passing, unchanged. 4 of them need an NVIDIA GPU and are skipped without one
+
+### Start here (the short version)
+* **We beat the rule bots.** t19 (trap + mixed table, kill 3, timeout -1) is the first run that wins against 3 rule bots: 48.5% and 72%. Every run before it was 0 to 0.75%
+* **And it wins by killing them.** In about 95% of the wins the agent killed at least one rule bot itself, usually two
+* **A harder table works better.** t20 continued t19 with 2 and then 3 rule bots in the table: 92.5% and 92% against 3 rule bots, vs 80% and 85.5% when it kept the t19 table
+* **The trap is a training step, not part of the final agent.** Switching the trap off only at eval breaks seed 0 (back to hiding), but training on without the trap (t22) gives the best agent so far: **96% and 94.5% against 3 rule bots with the danger map and the safety filter only**
+* **The 70% target is met** on every seed since t20
+* All results are seeds 0 and 1. The 10 seeds per final config come at the end
+
+### Part 1: t19 results (2 to 3.12 night)
+* t18 with kill 1 to 3, timeout -3 to -1, the trap on, and every rule stage replaced by the mixed table (1 rule + 2 noisy10). 12 x 500k, seeds 0 and 1 from the filter agents of the ablation. Plan folder `runs/20261202-231110-495563_ppo-plan_seed0`, 3.12 01:11 to 04:46
+* Results against 3 rule bots (200 games, trap on as trained):
+
+  | Agent | wins | loss | timeout | self-kills | kills per game |
+  |---|---|---|---|---|---|
+  | t18 (mean of 2 seeds) | 0.0 | 32.0 | 67.8 | 16.5 | 0.06 |
+  | t19 seed 0 | 48.5 | 20.0 | 31.5 | 10.0 | 1.02 |
+  | t19 seed 1 | 72.0 | 18.0 | 9.5 | 11.5 | 1.60 |
+
+* Against noisy10 94% and 96.5%, so the ladder didn't suffer
+* **It learned this during the run.** Wins in the mixed stages went from 6.5% to 77% (seed 0) and from 4% to 93% (seed 1). Seed 1 took off at stage 7, seed 0 two stages later, and the eval against rule bots was still going up at the end
+* Why it worked (my reading, t19 changed four things at once so it's not tested): against 3 rule bots the agent almost never won, so there was nothing to learn from. In the mixed table the two noisy10 bots often die on their own, so a win only needs the agent to beat one rule bot, and it got that 4 to 6% of the time from the first stage. Then the skill carried over to 3 rule bots
+
+### Part 2: t19 with the trap off and with sampled moves (3.12)
+* `--trap-bomb off` at eval, same models and same 200 games:
+
+  | t19 vs 3 rule bots | trap on | trap off | kills per game (off) |
+  |---|---|---|---|
+  | seed 0 | 48.5 | 2.0 | 0.37 |
+  | seed 1 | 72.0 | 57.5 | 1.54 |
+
+* Seed 0 needed the trap: without it, it goes back to hiding (70.5% timeouts). Seed 1 had learned to hunt by itself
+* Against the ladder the trap changes almost nothing, noisy bots rarely get trapped
+* Sampled moves (`--stochastic`) instead of the best move: 100% against random (so the random timeouts were loops of the deterministic policy), but much worse against rule bots, 17.5% and 56%. Random moves in a close fight get it killed. **The deterministic policy is the one we present**
+
+### Part 3: t20, harder table vs same table (3 to 4.12 night)
+* Continue both t19 seeds for 8M more steps (16 x 500k), new game seeds (offset 200,000), two variants:
+  * `harder`: noisy10 in the even stages, 2 rule + 1 noisy10 in stages 1, 3, 5, 7, 3 rule bots in stages 9, 11, 13, 15
+  * `same_table`: noisy10 in the even stages, the t19 table in every odd stage (the control)
+* Plan folder `runs/20261203-171355-765239_ppo-plan_seed0`, 3.12 19:14 to 4.12 04:18
+* Results against 3 rule bots (200 games, trap on):
+
+  | Agent | wins | loss | timeout | self-kills | kills per game |
+  |---|---|---|---|---|---|
+  | harder seed 0 | 92.5 | 5.0 | 2.5 | 3.0 | 1.95 |
+  | harder seed 1 | 92.0 | 6.5 | 1.5 | 4.5 | 1.95 |
+  | same_table seed 0 | 80.0 | 14.0 | 6.0 | 9.0 | 1.77 |
+  | same_table seed 1 | 85.5 | 8.0 | 6.5 | 5.5 | 1.94 |
+
+* Against the ladder 94 to 99% for both
+* **Game by game on the same 200 games:** 66 games only harder won, 28 only same_table won
+* Why: same_table won 91 to 94% of its table games from the first stage, so it had nothing left to teach. The harder table started at 55 to 73% and kept climbing. Both kill about the same, harder just dies less in the same fights
+* The two t19 seeds started 23.5 points apart and ended 0.5 apart, so seed 0 was just behind on the same curve
+* **The eval curve is a sawtooth.** Every noisy10 stage drops the wins against rule bots by about 11 to 15 of 50, the next table stage wins them back. The final eval comes right after a table stage, so 92% is the top of the sawtooth
+
+### Part 4: t20 with the trap off at eval (5.12)
+* Same models, same 200 games, trap switched off only at eval:
+
+  | t20 vs 3 rule bots | trap on | trap off |
+  |---|---|---|
+  | harder seed 0 | 92.5 | 0.0 |
+  | harder seed 1 | 92.0 | 41.5 |
+  | same_table seed 0 | 80.0 | 0.0 |
+  | same_table seed 1 | 85.5 | 39.5 |
+
+* Same as t19: seed 0 hides without the forced bomb, seed 1 still hunts but times out about half the games
+
+### Part 5: t21 and t22, schedule x trap (4 to 5.12)
+* Both start from the two t20 harder models, 8M more steps, new game seeds (offset 300,000). Two schedules:
+  * `rule_heavy`: 3 rule bots in 12 of 16 stages, noisy10 only in stages 0, 4, 8, 12 (fewer dips in the sawtooth)
+  * `harder_more`: the t20 harder schedule continued (the control)
+* t21 has the trap on in training, t22 the same two schedules with the trap off in training. Each model is evaluated with the trap setting it trained with
+* Plan folders `runs/20261204-234448-522311_ppo-plan_seed0` (t21, 5.12 01:44 to 11:08) and `runs/20261205-091243-643633_ppo-plan_seed0` (t22, 11:12 to 20:33)
+* Results against 3 rule bots (200 games):
+
+  | Agent | trap | wins | loss | timeout | self-kills |
+  |---|---|---|---|---|---|
+  | t21 rule_heavy seed 0 / 1 | on | 91.0 / 92.0 | 5.5 / 4.5 | 3.5 / 3.5 | 3.0 / 1.5 |
+  | t21 harder_more seed 0 / 1 | on | 91.0 / 90.0 | 7.0 / 8.0 | 2.0 / 2.0 | 4.0 / 3.0 |
+  | **t22 rule_heavy_notrap seed 0 / 1** | off | **96.0 / 94.5** | 3.0 / 5.0 | 1.0 / 0.5 | 2.0 / 2.0 |
+  | t22 harder_more_notrap seed 0 / 1 | off | 92.0 / 92.5 | 6.5 / 4.5 | 1.0 / 3.0 | 4.0 / 3.0 |
+
+* Both seeds together, wins out of 400:
+
+  | | trap on (t21) | trap off (t22) |
+  |---|---|---|
+  | rule_heavy | 366 (91.5%) | **381 (95.3%)** |
+  | harder_more | 362 (90.5%) | 369 (92.3%) |
+
+* **Training without the trap is at least as good.** Game by game, rule_heavy without the trap won 33 games the trap version lost, and the trap version won 18 the other one lost (p 0.049). With 2 seeds I'd say "no worse, maybe a bit better", not "better"
+* **The trap dependence goes away fast.** t22 seed 0 started at 0 of 50 wins (the t20 model with the trap off) and was at 35 of 50 after one 500k stage, and that stage was noisy10. It ended at 48 of 50
+* With the trap on, t21 didn't improve on t20 (about 91%). Without it, t22 kept climbing
+* rule_heavy vs harder_more is close (within noise with the trap on, rule_heavy a bit ahead without it). rule_heavy has 4 sawtooth dips instead of 8, so it spends more time near the top
+* The sawtooth is still there but smaller: a noisy10 stage costs about 6 to 9 wins of 50 now
+* About 97% of the wins include an agent kill and timeouts are 0.5 to 3.5%, so no hiding is left. The ladder stays at 89 to 99%
+
+### Part 6: what this means
+* **The trap got the agent hunting, and then it can go.** Without it the agent never learned to attack (t17, t18: 0 wins). With it, it learned to hunt (t19, t20). Once it hunts, the trap can be taken away in one 500k stage with no loss
+* **The final agent can be danger map + safety filter only**, which is simpler to present. The trap becomes a curriculum step in the story
+* The best agent so far is the chain filter base (t13, 7M) -> trap + mixed table (t19, 6M) -> harder table with trap (t20, 8M) -> rule_heavy without trap (t22, 8M), about 29M steps per seed
+* For the report, no filter vs filter vs filter + trap, side by side, as decided on 2.12
+
+### Decisions I made
+
+- **Kill 3 and timeout -1 (t19)**
+  - Why: with timeout -3 dying mid-game was cheaper than surviving (t18). -1 makes a timeout cost about the same as dying, and kill 3 makes each kill pay
+  - Status: provisional (needs team OK)
+
+- **Training tables with mixed bots (1 rule + 2 noisy10), then 2 rule + 1 noisy10, then 3 rule**
+  - Why: against 3 rule bots from the start the agent never wins, so there is nothing to learn from. The mixed table gives it wins it can learn from, the harder tables then move it up to the eval opponents
+  - Alternatives considered: keeping the t19 table (same_table in t20, 80 to 85.5% vs 92%)
+  - Status: provisional (needs team OK)
+
+- **The trap is a training step only, the final agent trains its last part without it**
+  - Why: t22 without the trap is as good or better than with it (Part 5), and "danger map + filter" is the cleaner agent to present
+  - Status: provisional (needs team OK)
+
+- **rule_heavy schedule for the last part (noisy10 in 4 of 16 stages)**
+  - Why: same results as the t20 schedule, fewer sawtooth dips
+  - Status: provisional (needs team OK)
+
+- **Deterministic play is the policy we present, sampled moves are a side note**
+  - Why: sampled moves lose much more against rule bots (Part 2)
+  - Status: provisional (needs team OK)
+
+- **Only seeds 0 and 1 while tuning, about 10 seeds per final config at the end**
+  - Why: one laptop, one plan per night. Teddy asked for more seeds, they go into the final runs
+  - Status: provisional (needs team OK)
+
+### ANY OBJECTIONS ON:
+Please reply in the group if you disagree, otherwise these become team-agreed
+* Kill 3, win 3, timeout -1, loss and draw -3
+* The trap only as a training step, not in the final agent
+* The mixed and harder training tables
+* The 70% target counted with deterministic play
+
+### AI-assisted parts
+* No new code this time
+* The Claude supervisor wrote the plan files, checked each plan on a clean copy of `main` (the plan loads, only the intended settings differ from the run before, a small test run trains and continues from the right models), read the training logs and wrote the analyses, including the game by game comparisons on the same 200 games
+* I made the design calls and ran every training run and eval on my laptop
+
+### Open questions for the team
+* Confirm everything under "ANY OBJECTIONS ON"
+* **10 final seeds?** 10 seeds for the final data preview is enough? too much? good enough ?
+
+### Next task for whoever picks this up
+
+**Same open positions: DQN and the final report.** What's new for them:
+
+**The final report.** The main result is now an agent that beats 3 rule bots 94.5 to 96% of the time (t22, Part 5), shown next to the no-filter agent. The trap story (Part 6) explains how it got there: mixed tables and the trap to start hunting, then the trap removed. All the run folders are on my laptop, I can zip any of them.
+
+**DQN.** Same as last time: it needs the danger map and the filter switches and the same evaluation protocol to compare fairly.
+
+
 ## 2026-12-02 Stage 2 of the project: timeout and bomb_threat runs, the trap and the mixed table (Task 16), and the t19 run
 
 **Author:** Basel Swaid  
