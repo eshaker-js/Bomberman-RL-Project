@@ -206,6 +206,39 @@ class TestPlaying(SpectatorTestCase):
         self.assertEqual(screen.speed, 1)
 
 
+class TestDangerOverlay(SpectatorTestCase):
+    def test_d_toggles_the_overlay_and_it_draws_all_game(self):
+        from ui.screens import SpectatorScreen
+        from ui.spectator import Agent, SpectatorSession
+        agent = Agent(Path("stub"), Walker(), False, "cautious", False)
+        screen = SpectatorScreen(self.app, SpectatorSession(agent, "rule", 3, max_steps=120))
+        self.app.switch(screen)
+        self.assertFalse(screen.show_danger)
+        self.frame([pygame.K_d])
+        self.assertTrue(screen.show_danger)
+        self.skip_ready()
+        while not screen.finished:
+            self.frame(dt=125)
+        self.frame()
+        self.frame([pygame.K_n])
+        self.assertTrue(screen.show_danger)  # kept for the next game
+        self.frame([pygame.K_d])
+        self.assertFalse(screen.show_danger)
+
+    def test_overlay_text(self):
+        from ui.spectator import Overlay
+        screen = self.short_game()
+        self.assertEqual(screen.overlay_text(Overlay({}, True, None, False, (1, 1), None)),
+                         "LAST MOVE -   BOMB SAFE   NO FILTER")
+        self.assertEqual(screen.overlay_text(Overlay({}, True, ("UP", "BOMB"), False, (1, 1),
+                                                     "LEFT")),
+                         "LAST MOVE LEFT   BOMB BLOCKED")
+        self.assertEqual(screen.overlay_text(Overlay({}, True, (), False, (1, 1), "UP")),
+                         "LAST MOVE UP   BOMB OK")
+        self.assertEqual(screen.overlay_text(Overlay({}, True, ("UP",), True, (1, 1), "UP")),
+                         "LAST MOVE UP   TRAP: BOMB FORCED")
+
+
 class TestResult(SpectatorTestCase):
     def test_timeout_ends_the_game_and_counts(self):
         screen = self.short_game()

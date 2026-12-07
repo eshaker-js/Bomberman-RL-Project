@@ -18,6 +18,7 @@ from ui.config import (
     GAME_NAME,
     GO_MS,
     READY_MS,
+    TILE,
     TICK_MS,
 )
 from ui.font import draw_text, draw_text_centered, text_width
@@ -62,6 +63,10 @@ SPECTATOR_CHOICES = {
 SPEED_KEYS = {pygame.K_1: 1, pygame.K_KP1: 1, pygame.K_2: 2, pygame.K_KP2: 2,
               pygame.K_4: 4, pygame.K_KP4: 4}
 NEXT_GAME = "NEXT GAME"
+# Danger map overlay (D key): cells a blast reaches, red when they burn on the
+# agent's next action, orange later; stronger the sooner. Blocked moves get a white X.
+DANGER_ALPHA = (70, 170)  # alpha at the lowest and the highest danger level
+BLOCKED_DELTA = {"UP": (0, -1), "DOWN": (0, 1), "LEFT": (-1, 0), "RIGHT": (1, 0), "WAIT": (0, 0)}
 
 PAUSE_RESUME = "RESUME"
 PAUSE_RESTART = "RESTART"
@@ -320,7 +325,7 @@ class SpectatorOpponentScreen(Screen):
         draw_menu(canvas, self.menu, cx, 76, spacing=14)
         _, description = SPECTATOR_CHOICES[self.menu.selected]
         draw_text_centered(canvas, description, cx, 140, pal.WHITE)
-        draw_text_centered(canvas, "IN GAME: 1 2 4 SPEED   N NEXT GAME   ESC PAUSE", cx,
+        draw_text_centered(canvas, "IN GAME: 1 2 4 SPEED   N NEXT   D DANGER MAP   ESC PAUSE", cx,
                            CANVAS_H - 28, pal.DARK_GREY)
         draw_text_centered(canvas, "ARROWS + ENTER    ESC BACK", cx, CANVAS_H - 16, pal.DARK_GREY)
 
@@ -331,7 +336,8 @@ class SpectatorScreen(GameScreen):
     Same flow and animation as ``GameScreen`` (READY/GO, pause, result
     dialog), but no key controls the agent. Extra keys: 1, 2, 4 set the
     speed (ticks every ``TICK_MS``, half or a quarter of it), N starts the
-    next game. The pause and result menus also offer the next game. The
+    next game, D shows or hides the agent's danger map and the moves its
+    safety filter blocks (``SpectatorSession.overlay``). The pause and result menus also offer the next game. The
     score of this sitting is shown over the top wall; each game counts once,
     a replay (restart) of a finished game does not count again.
     """
@@ -340,6 +346,7 @@ class SpectatorScreen(GameScreen):
         self.score = Score()
         self.speed = 1
         self.counted = False
+        self.show_danger = False
         super().__init__(app, session)
 
     def start(self) -> None:
@@ -360,7 +367,9 @@ class SpectatorScreen(GameScreen):
         if event.type != pygame.KEYDOWN:
             return  # nobody controls the agent: key-ups and focus don't matter
         key = event.key
-        if key in SPEED_KEYS and not self.paused:
+        if key == pygame.K_d:
+            self.show_danger = not self.show_danger
+        elif key in SPEED_KEYS and not self.paused:
             self.set_speed(SPEED_KEYS[key])
         elif self.finished:
             self._handle_result_key(key)
@@ -410,6 +419,8 @@ class SpectatorScreen(GameScreen):
         state = session.cur
         items = scene(session.prev, state, self.clock.progress, self.facings)
         draw_scene(canvas, self.app.sprites, items)
+        if self.show_danger:
+            self.draw_overlay(canvas)
         # The engine has no step limit; a spectator timeout gets the same banner.
         timeout = session.result == "timeout"
         draw_panel(canvas, self.app.sprites, session,
@@ -436,3 +447,40 @@ class SpectatorScreen(GameScreen):
         x = ARENA_X + (ARENA_W - width) // 2
         frame_rect(canvas, (x, ARENA_Y + 3, width, 10), pal.BLACK, pal.DARK_GREY)
         draw_text(canvas, text, x + 3, ARENA_Y + 5, pal.WHITE)
+
+    def overlay_text(self, overlay) -> str:
+        """The line over the bottom wall: the agent's last move and what it may do with a bomb."""
+        last = f"LAST MOVE {overlay.last}" if overlay.last else "LAST MOVE -"
+        if overlay.blocked is None:
+            bomb = "BOMB SAFE" if overlay.bomb_escape else "BOMB UNSAFE"
+            return f"{last}   {bomb}   NO FILTER"
+        if overlay.forced_bomb:
+            return f"{last}   TRAP: BOMB FORCED"
+        return f"{last}   {'BOMB BLOCKED' if 'BOMB' in overlay.blocked else 'BOMB OK'}"
+
+    def draw_overlay(self, canvas) -> None:
+        """Danger map tint, a white X on every cell the filter keeps the agent from, and a text line."""
+        overlay = self.session.overlay()
+        tint = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
+        low, high = DANGER_ALPHA
+        for (x, y), level in overlay.danger.items():
+            color = pal.RED if level >= 1.0 else pal.ORANGE
+            tint.fill((*pal.rgb(color), round(low + (high - low) * level)))
+            canvas.blit(tint, (ARENA_X + x * TILE, ARENA_Y + y * TILE))
+        if overlay.agent is not None and overlay.blocked:
+            white = pal.rgb(pal.WHITE)
+            for name in overlay.blocked:
+                if name not in BLOCKED_DELTA:
+                    continue
+                dx, dy = BLOCKED_DELTA[name]
+                left = ARENA_X + (overlay.agent[0] + dx) * TILE + 3
+                top = ARENA_Y + (overlay.agent[1] + dy) * TILE + 3
+                size = TILE - 7
+                pygame.draw.line(canvas, white, (left, top), (left + size, top + size), 2)
+                pygame.draw.line(canvas, white, (left, top + size), (left + size, top), 2)
+        text = self.overlay_text(overlay)
+        width = text_width(text) + 6
+        x = ARENA_X + (ARENA_W - width) // 2
+        y = ARENA_Y + ARENA_H - 13
+        frame_rect(canvas, (x, y, width, 10), pal.BLACK, pal.DARK_GREY)
+        draw_text(canvas, text, x + 3, y + 2, pal.WHITE)

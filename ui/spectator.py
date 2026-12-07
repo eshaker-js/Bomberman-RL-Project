@@ -21,13 +21,17 @@ modes of the window start without them.
 """
 
 from dataclasses import dataclass
+from typing import NamedTuple
 from pathlib import Path
 
-from game.environment import AGENT_ID
+from game.environment import AGENT_ID, Action
 from rl.bomberman_env import BombermanGymEnv, is_table, table_seats
 from rl.config import EnvConfig
+from rl.danger import BOMB_ESCAPE, DANGER_SOON, danger_planes
+from rl.safety import action_mask
 
 MODE_SPECTATOR = "spectator"
+ACTION_NAMES = tuple(action.name for action in Action)  # index -> "UP", ..., "BOMB"
 
 
 @dataclass
@@ -77,6 +81,33 @@ def opponent_names(opponents, seed: int) -> dict:
         names.update(dict(zip(seats, opponents)))
         return names
     return {npc_id: opponents for npc_id in (1, 2, 3)}
+
+
+class Overlay(NamedTuple):
+    """What the D key shows (Task 20 stage 3): what the agent sees and may do now.
+
+    All of it is about ``cur``, the state the agent chooses its next action
+    from, and is computed with the same functions as its observation and
+    its filter (``rl.danger.danger_planes``, ``rl.safety.action_mask``).
+
+    - ``danger``: ``{(x, y): level}`` for every cell a known blast will
+      reach, the danger map's first plane: 1.0 burns on the next action,
+      0.25 in four actions.
+    - ``bomb_escape``: the danger map's second plane, a bomb dropped now
+      would still leave a way out.
+    - ``blocked``: names of the actions the safety filter forbids now
+      (``()`` when it allows all), or ``None`` for an agent without a filter.
+    - ``forced_bomb``: the trap (Task 16) forces BOMB now.
+    - ``agent``: the agent's cell, ``None`` once it is dead.
+    - ``last``: name of the action the agent took on the latest tick.
+    """
+
+    danger: dict
+    bomb_escape: bool
+    blocked: tuple | None
+    forced_bomb: bool
+    agent: tuple | None
+    last: str | None
 
 
 class SpectatorSession:
@@ -143,6 +174,27 @@ class SpectatorSession:
         if (truncated or terminated) and info["outcome"] is None:
             self.timed_out = True
         return self.cur
+
+    def overlay(self) -> Overlay:
+        """The agent's danger map and filter for ``cur`` (see ``Overlay``)."""
+        state = self.cur
+        me = state["characters"][AGENT_ID]
+        last = None if self.last_action is None else ACTION_NAMES[self.last_action]
+        if me["dead"] or self.over:
+            return Overlay({}, False, None if self.agent.action_mask == "off" else (),
+                           False, None if me["dead"] else (me["x"], me["y"]), last)
+        planes = danger_planes(state, AGENT_ID)
+        danger = {(int(x), int(y)): float(planes[DANGER_SOON, y, x])
+                  for y, x in zip(*planes[DANGER_SOON].nonzero())}
+        bomb_escape = bool(planes[BOMB_ESCAPE].any())
+        if self.agent.action_mask == "off":
+            blocked, forced = None, False
+        else:
+            mask = action_mask(state, AGENT_ID, self.agent.action_mask, self.agent.trap_bomb)
+            blocked = tuple(name for name, ok in zip(ACTION_NAMES, mask) if not ok)
+            forced = self.agent.trap_bomb and mask.sum() == 1 \
+                and bool(mask[ACTION_NAMES.index("BOMB")])
+        return Overlay(danger, bomb_escape, blocked, forced, (me["x"], me["y"]), last)
 
     def label(self, character_id: int) -> str:
         """Short name for a character's card."""

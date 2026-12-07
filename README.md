@@ -58,7 +58,10 @@ Then choose **Agent Spectator** and the opponents: 3 rule bots, 3 noisy10 bots, 
 | --- | --- |
 | 1, 2, 4 | Speed: 1x, 2x or 4x (250, 125 or 62 ms per tick) |
 | N | Next game |
+| D | Show or hide the agent's danger map and safety filter |
 | Esc | Pause (resume, restart this game, next game, menu) |
+
+With D on, the board shows what the agent sees and may do before its next move, computed with the same code as its observation and its filter: every cell a known blast will reach is tinted (red: burns on the next move, orange: later, stronger the sooner), every move the safety filter forbids gets a white X, and the line over the bottom wall gives the agent's last move and whether a bomb is allowed now (BOMB OK, BOMB BLOCKED, or TRAP: BOMB FORCED when the trap forces it). For an agent trained without the filter it says NO FILTER and whether a bomb would leave a way out.
 
 ## The game
 

@@ -199,6 +199,74 @@ class TestSpectatorSession(unittest.TestCase):
 
 
 @unittest.skipIf(gymnasium is None, NO_GYM)
+class TestOverlay(unittest.TestCase):
+    """The D key's data: the agent's own danger map and filter for ``cur``."""
+
+    def filtered_agent(self, trap=False):
+        return Agent(Path("stub"), FirstAllowed(), True, "cautious", trap)
+
+    def test_matches_the_danger_map_and_the_filter(self):
+        from rl.danger import DANGER_SOON, danger_planes
+        from rl.safety import action_mask
+        session = SpectatorSession(self.filtered_agent(), "rule", 3, max_steps=200)
+        checked = 0
+        while not session.over:
+            overlay = session.overlay()
+            state = session.cur
+            if not state["characters"][AGENT_ID]["dead"]:
+                plane = danger_planes(state, AGENT_ID)[DANGER_SOON]
+                self.assertEqual(overlay.danger, {(x, y): float(plane[y, x])
+                                                  for y in range(plane.shape[0])
+                                                  for x in range(plane.shape[1])
+                                                  if plane[y, x] > 0})
+                mask = action_mask(state, AGENT_ID, "cautious")
+                self.assertEqual(overlay.blocked, tuple(
+                    name for name, ok in zip(("UP", "DOWN", "LEFT", "RIGHT", "WAIT", "BOMB"),
+                                             mask) if not ok))
+                me = state["characters"][AGENT_ID]
+                self.assertEqual(overlay.agent, (me["x"], me["y"]))
+                self.assertFalse(overlay.forced_bomb)
+                checked += 1
+            session.advance()
+            self.assertIn(session.overlay().last, ("UP", "DOWN", "LEFT", "RIGHT", "WAIT", "BOMB"))
+        self.assertGreater(checked, 5)
+
+    def test_some_game_shows_danger_and_a_blocked_move(self):
+        seen_danger = seen_blocked = False
+        for seed in range(4):
+            session = SpectatorSession(self.filtered_agent(), "rule", seed, max_steps=150)
+            while not session.over:
+                overlay = session.overlay()
+                seen_danger |= bool(overlay.danger)
+                seen_blocked |= bool(overlay.blocked)
+                session.advance()
+        self.assertTrue(seen_danger and seen_blocked)
+
+    def test_no_filter_agent(self):
+        session = SpectatorSession(stub_agent(), "rule", 1)
+        overlay = session.overlay()
+        self.assertIsNone(overlay.blocked)
+        self.assertIsNone(overlay.last)
+        self.assertTrue(overlay.bomb_escape)  # the start corner always has a way out
+
+    def test_trap_forces_the_bomb(self):
+        import numpy as np
+        from unittest import mock
+        only_bomb = np.array([False] * 5 + [True])
+        session = SpectatorSession(self.filtered_agent(trap=True), "rule", 1)
+        with mock.patch("ui.spectator.action_mask", return_value=only_bomb):
+            overlay = session.overlay()
+        self.assertTrue(overlay.forced_bomb)
+        self.assertEqual(overlay.blocked, ("UP", "DOWN", "LEFT", "RIGHT", "WAIT"))
+
+    def test_nothing_once_the_game_is_over(self):
+        session = SpectatorSession(self.filtered_agent(), "random", 1, max_steps=3)
+        play_out(session)
+        overlay = session.overlay()
+        self.assertEqual((overlay.danger, overlay.blocked, overlay.forced_bomb), ({}, (), False))
+
+
+@unittest.skipIf(gymnasium is None, NO_GYM)
 class TestScore(unittest.TestCase):
     def test_counts_and_text(self):
         from ui.spectator import Score
