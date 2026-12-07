@@ -2,6 +2,86 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-07 Stage 2 of the project: the short chain test (t23) and the final PPO recipe
+
+**Author:** Basel Swaid  
+**Commits:** none new. No code changed, t23 ran on main `dc863f5` (only the history entry on top of `df6607f`)  
+**Tests:** 787 passing, unchanged. 4 of them need an NVIDIA GPU and are skipped without one
+
+### Start here (the short version)
+* **Skipping t20 doesn't pay.** t23 trains the t22 last phase (rule_heavy without the trap, 8M) straight from t19, skipping the harder table. It gets 90.5% and 93% against 3 rule bots, t22 got 96% and 94.5% on the same 200 games
+* **t23 was still learning when it stopped.** To catch up it would need about the 8M steps it skipped, so the shorter chain saves almost nothing
+* **The final PPO recipe is frozen:** t13 danger_filter 7M, then t19 trap + mixed table 6M, then t20 harder table with trap 8M, then rule_heavy without the trap 8M. About 29M steps and 7 to 7.5 hours per seed
+* **PPO is done except for one thing:** the final run of this recipe with enough seeds for the report, as said in the 5.12 entry
+* All results are seeds 0 and 1
+
+### Part 1: t23, the short chain (6 to 7.12 night)
+* Same config and same 8M steps as t22 rule_heavy_notrap, the only change is the start model: each seed starts from its t19 trap_mixed model instead of its t20 harder model. Plan folder `runs/20261206-224608-204815_ppo-plan_seed0`, 7.12 00:46 to 05:44
+* The bar was t22: about 94 to 96% against 3 rule bots
+* Results against 3 rule bots (200 games, deterministic, same game seeds as t22):
+
+  | Agent | wins | loss | timeout | self-kills | kills per game |
+  |---|---|---|---|---|---|
+  | t22 rule_heavy_notrap seed 0 | 96.0 | 3.0 | 1.0 | 2.0 | 1.93 |
+  | t22 rule_heavy_notrap seed 1 | 94.5 | 5.0 | 0.5 | 2.0 | 1.94 |
+  | **t23 short_notrap seed 0** | **90.5** | 6.0 | 3.0 | 3.5 | 1.87 |
+  | **t23 short_notrap seed 1** | **93.0** | 5.0 | 2.0 | 1.5 | 1.86 |
+
+* Whole ladder (5 levels, 1,000 games): t23 94.9% and 94.3%, t22 96.2% and 96.1%
+* **Game by game on the same 200 games** (only t23 won / only t22 won): seed 0 7 / 18 (p 0.043), seed 1 10 / 13 (p 0.68). Seed 0 is clearly behind, seed 1 is close
+* The wins are still real fights: 96% of them include an agent kill, same as t22
+
+### Part 2: the training curves
+* t23 seed 0 started from the t19 model that only won with the trap. It needed about 1.5M steps to start bombing on its own, t22 seed 0 needed one 500k stage
+* Training games against 3 rule bots (stochastic play, wins / timeouts %):
+
+  | 3-rule stage | 1 | 3 | 7 | 11 | 15 (last) |
+  |---|---|---|---|---|---|
+  | t22 seed 0 | 72 / 11 | 81 / 6 | 83 / 6 | 84 / 4 | 85 / 3 |
+  | t22 seed 1 | 75 / 11 | 82 / 7 | 80 / 7 | 85 / 5 | 83 / 5 |
+  | t23 seed 0 | 6 / 56 | 26 / 45 | 60 / 20 | 65 / 17 | 77 / 8 |
+  | t23 seed 1 | 34 / 38 | 60 / 20 | 69 / 13 | 72 / 12 | 77 / 9 |
+
+* t22 was flat at about 84% from halfway. t23 ends at 77% and is still going up in the last three stages
+* My reading (not tested): t23 is the same learning running behind by about the t20 phase it skipped. The 8M steps against the harder table are where the agent gets good at fighting rule bots, so starting the last phase from a weaker hunter means that phase has to teach it too
+
+### Part 3: what this means
+* The full chain stays. Every phase in it now has a run showing it's needed: the filter (t13 ablation), the trap and the mixed table (t17, t18 vs t19), the harder table (t20 same_table, and t23), and training the last part without the trap (t21 vs t22)
+* t23 goes into the report as an extra row: it shows that the harder-table phase matters, not just the total number of steps
+* **What's left for PPO** is only the final run: the frozen recipe on enough seeds for the report data
+
+### Decisions I made
+
+- **Final PPO recipe frozen: t13 danger_filter 7M, then t19 trap + mixed table 6M, then t20 harder table with trap 8M, then rule_heavy without the trap 8M (about 29M steps per seed)**
+  - Why: the short chain (t23) is below t22 and still learning, so cutting t20 saves almost no time once it's trained to the same level
+  - Alternatives considered: the short chain without t20 (t23, 90.5 and 93% vs 96 and 94.5%)
+  - Status: provisional (needs team OK)
+
+- **No more PPO tuning, only the final seeds run**
+  - Why: every seed since t20 is over the 70% target, and t22 is the best agent we have
+  - Status: provisional (needs team OK)
+
+### ANY OBJECTIONS ON:
+Please reply in the group if you disagree, otherwise these become team-agreed
+* The frozen recipe above as the final PPO agent
+* Stopping PPO tuning here
+
+### AI-assisted parts
+* No new code this time
+* The Claude supervisor wrote the t23 plan file, checked it on a clean copy of `main` (only the start model differs from t22 rule_heavy_notrap), read the training logs and wrote the analysis, including the game by game comparison with t22 on the same 200 games
+* I made the design calls and ran the training run and the evals on my laptop
+
+### Open questions for the team
+* Confirm everything under "ANY OBJECTIONS ON"
+* **10 final seeds?** The same question as in the 5.12 entry. The full chain is about 7 to 7.5 hours per seed on my laptop, so seeds 2 to 9 are about 60 hours
+
+### Next task for whoever picks this up
+
+**PPO:** only the final run of the frozen recipe on the agreed number of seeds. I run it on my laptop.
+
+**Same open positions: DQN and the final report.** Nothing new for them since the 5.12 entry, except that the PPO recipe the report describes is now fixed.
+
+
 ## 2026-12-05 Stage 2 of the project: first wins against rule bots (t19), the harder table (t20), and training without the trap (t21, t22)
 
 **Author:** Basel Swaid  
