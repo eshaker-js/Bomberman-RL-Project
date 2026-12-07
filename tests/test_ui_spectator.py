@@ -198,6 +198,19 @@ class TestSpectatorSession(unittest.TestCase):
         self.assertEqual(sorted(names.values()), ["rule", "wait", "wait"])
 
 
+@unittest.skipIf(gymnasium is None, NO_GYM)
+class TestScore(unittest.TestCase):
+    def test_counts_and_text(self):
+        from ui.spectator import Score
+        score = Score()
+        for result in ("win", "win", "loss", "timeout"):
+            score.record(result)
+        self.assertEqual(score.games, 4)
+        self.assertEqual(score.text(), "WIN 2  LOSS 1  DRAW 0  TIMEOUT 1")
+        with self.assertRaises(ValueError):
+            score.record(None)
+
+
 @unittest.skipIf(gymnasium is None or torch is None, NO_TORCH)
 class TestRealAgent(unittest.TestCase):
     @classmethod

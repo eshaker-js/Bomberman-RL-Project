@@ -29,7 +29,8 @@ CARD_H = 26
 CARD_GAP = 2
 INFO_Y = PANEL_Y + 126
 BANNER_Y = PANEL_Y + 152
-OUTCOME_TEXT = {"win": "WIN!", "loss": "LOSS", "draw": "DRAW"}
+# "timeout" (Task 20) only comes from the spectator: the engine itself has no step limit.
+OUTCOME_TEXT = {"win": "WIN!", "loss": "LOSS", "draw": "DRAW", "timeout": "TIMEOUT"}
 # Level pips on a character card: one 3x3 square per level up to the max,
 # lit in the buff's colour up to the character's level.
 PIP_SIZE = 3
@@ -37,7 +38,8 @@ PIP_STEP = 4
 PIP_COLOR = {"range": pal.BLUE, "bomb_count": pal.YELLOW, "burn": pal.ORANGE}
 # Card rows of buff levels: (y offset in the card, [(buff, x offset), ...]).
 CARD_LEVEL_ROWS = ((10, (("range", 0), ("burn", 31))), (17, (("bomb_count", 0),)))
-OUTCOME_COLOR = {"win": pal.GREEN, "loss": pal.RED, "draw": pal.ORANGE}
+OUTCOME_COLOR = {"win": pal.GREEN, "loss": pal.RED, "draw": pal.ORANGE,
+                 "timeout": pal.LIGHT_GREY}
 
 
 def frame_rect(surface, rect, fill: int, border: int) -> None:

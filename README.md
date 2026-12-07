@@ -25,7 +25,7 @@ The start screen offers three modes:
 
 - **Free World:** you alone on a random map, to try the rules
 - **Player vs Bots:** you against 3 bots (Random, Rule or Mixed)
-- **Agent Spectator:** placeholder until a trained agent exists
+- **Agent Spectator:** watch a trained PPO agent play against 3 bots (see below)
 
 ### Controls
 
@@ -37,6 +37,28 @@ The start screen offers three modes:
 | Esc | Pause (resume, restart, menu); quit on the start screen |
 
 The game ticks by itself every 250 ms. The last key you pressed during a tick is your move; no key means you wait. Each game starts with a short READY… GO!
+
+### Agent Spectator
+
+Start the window with the run folder of a trained agent (the same folder `python -m rl.evaluate_agent --run` takes, the one with `model.zip` and `config.json`):
+
+```text
+python -m ui --agent runs\<plan>\<variant>\seed0\<time>_ppo_seed0
+python -m ui --agent <run folder> --seed 0
+```
+
+Then choose **Agent Spectator** and the opponents: 3 rule bots, 3 noisy10 bots, 3 random bots, or the training table (1 rule bot and 2 noisy10 bots in random seats). The agent (blue, character 0) plays by itself, game after game.
+
+- It plays exactly as it trained (danger map, safety filter, trap, read from the run's `config.json`) and always takes its most likely move, like the evaluation. A game on seed `s` is move for move the game `rl.evaluate_agent` plays on seed `s`, so `--seed N` opens on a game you know from an eval and then goes on with N+1, N+2, ... Without `--seed` every game gets a random seed.
+- A game that reaches 800 ticks ends as a timeout, as in the evaluation.
+- The line over the top wall counts the wins, losses, draws and timeouts watched since choosing the opponents. A restarted game is not counted twice.
+- Loading the agent needs torch, stable-baselines3 and sb3-contrib. Without `--agent` the spectator page says no agent is loaded.
+
+| Key | Action |
+| --- | --- |
+| 1, 2, 4 | Speed: 1x, 2x or 4x (250, 125 or 62 ms per tick) |
+| N | Next game |
+| Esc | Pause (resume, restart this game, next game, menu) |
 
 ## The game
 

@@ -149,3 +149,29 @@ class SpectatorSession:
         if character_id == AGENT_ID:
             return "AGENT"
         return f"BOT {character_id} {self.names[character_id].upper()}"
+
+
+class Score:
+    """Results of the games watched in one sitting, for the panel.
+
+    Counts each finished game once, by ``SpectatorSession.result``.
+    """
+
+    RESULTS = ("win", "loss", "draw", "timeout")
+
+    def __init__(self) -> None:
+        self.counts = dict.fromkeys(self.RESULTS, 0)
+
+    def record(self, result: str) -> None:
+        if result not in self.counts:
+            raise ValueError(f"unknown result {result!r}")
+        self.counts[result] += 1
+
+    @property
+    def games(self) -> int:
+        return sum(self.counts.values())
+
+    def text(self) -> str:
+        """Line for the screen, for example ``"WIN 7  LOSS 1  DRAW 0  TIMEOUT 0"``."""
+        c = self.counts
+        return f"WIN {c['win']}  LOSS {c['loss']}  DRAW {c['draw']}  TIMEOUT {c['timeout']}"
