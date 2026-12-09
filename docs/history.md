@@ -2,6 +2,99 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-09 Stage 2 of the project: Agent Spectator mode (Task 20) and the team decisions from 7.12
+
+**Author:** Basel Swaid  
+**Commits:** `427c2d8` `445f03c` `a181fbe` (spectator, one per stage) `47d12e6` (merge PR #20)  
+**Tests:** 826 passing (787 before + 39 new). 4 of them need an NVIDIA GPU and are skipped without one
+
+### Start here (the short version)
+* **The Agent Spectator works.** The NOT READY page from Task 4 is gone. You load a trained PPO run, pick the opponents and watch the agent play game after game in the normal game window
+* **It shows the real agent.** A spectator game on seed s is move for move the game the evaluator plays on seed s, and a test checks that
+* **The D key shows the danger map and the safety filter live**, so we can explain both in the presentation while the agent plays
+* **Nothing in `game/`, `rl/` or `agents/` changed**, it only uses the code the agent already trains and evaluates with
+* **Team decisions from 7.12:** 10 seeds for the final run, Jan does DQN, Joelle writes the final report. 
+
+### Part 1: how to run it
+* `python -m ui --agent <run folder> [--seed N]`, the run folder is the same one `rl.evaluate_agent --run` takes (`model.zip` and `config.json`)
+* Choose AGENT SPECTATOR, then the opponents:
+  * **RULE** 3 rule bots
+  * **NOISY10** 3 noisy10 bots
+  * **RANDOM** 3 random bots
+  * **TABLE** the training table, 1 rule + 2 noisy10 in random seats
+* The agent plays the way it trained: danger map, filter and trap are read from the run's `config.json`, and it plays deterministically like in every report eval
+* With `--seed N` it plays game N, then N+1, N+2 and so on, so we can open on a game we know. Without it every game gets a random seed
+* The model loads before the window opens, so a wrong folder fails right away with a clear message. Without `--agent` the menu shows NO AGENT LOADED and the command to use
+* The spectator only plays PPO agents for now, a DQN folder gives an error
+
+### Part 2: what's on screen
+* Same animation as the human modes, the agent is character 0 and the panel calls it AGENT
+* Keys: `1` / `2` / `4` for the speed (250, 125 and 62 ms per tick), `N` next game, `D` overlay, `Esc` pause (resume, restart, next game, menu)
+* A score line over the top wall counts WIN / LOSS / DRAW / TIMEOUT since you picked the opponents, so the audience sees the win rate build up. A restarted game isn't counted twice
+* A game that reaches 800 ticks ends as TIMEOUT, the same limit as the eval
+
+### Part 3: the D overlay
+* Cells a blast will reach are tinted, red for the next move and orange for later
+* A white X on every move the safety filter forbids
+* A line under the board with the last move and BOMB OK, BOMB BLOCKED or TRAP: BOMB FORCED (NO FILTER for a run trained without the filter)
+* All of it comes from `rl.danger` and `rl.safety`, the same code the agent sees, so it shows exactly what the agent knows
+
+### Part 4: how we know it's the real agent
+* The key test plays the same seeds through the spectator and through `rl.evaluate_agent.evaluate_seeds`: same results, same number of steps, and the same game states move for move with a small real MaskablePPO run with the danger map and the filter
+* Smoke check in the cloud: a tiny throwaway run, `--seed 0` against rule bots lost at tick 12, and the evaluator on the same seed gives the same loss in 12 steps
+* I watched the t22 seed 0 agent (96% against rule bots) on my laptop and it looks fine
+
+### Decisions I made
+
+- **Four opponent choices: 3 rule, 3 noisy10, 3 random, and the training table**
+  - Why: the eval opponents plus the table it trained on, enough to show it beating the rule bots and how it plays against weaker bots
+  - Status: provisional (needs team OK)
+
+- **The spectator plays the eval's games: deterministic, seed s = eval seed s, 800-tick timeout**
+  - Why: what we show live is the same agent and the same games as the numbers in the report, and with `--seed` we can pick a game we know
+  - Status: provisional (needs team OK)
+
+- **The 800-tick timeout is only in the spectator**
+  - Why: the engine has no step limit, so the human modes stay as they were
+  - Status: provisional (needs team OK)
+
+- **The D overlay (danger map, blocked moves, bomb status)**
+  - Why: it lets us explain the danger map and the filter on screen during the presentation
+  - Status: provisional (needs team OK)
+
+- **Saving a game as a GIF or video is a later separate task**
+  - Why: a backup for the slides in case the live demo fails, but not needed to use the spectator
+  - Status: open
+
+- **10 seeds for the final PPO run**
+  - Why: Teddy asked for more seeds. The frozen recipe is about 7 to 7.5 hours per seed, so seeds 2 to 9 are about 60 hours on my laptop
+  - Status: team-agreed (7.12)
+
+- **Jan does DQN, Joelle writes the final report**
+  - Why: the two open positions from the earlier entries
+  - Status: team-agreed (7.12)
+
+### ANY OBJECTIONS ON:
+Please reply in the group if you disagree, otherwise these become team-agreed
+* The spectator as described above (opponents, keys, score line, D overlay)
+* **New rule for all three of us:** before you start working on the project, tell the group what you're working on, so nobody changes things someone else is working on live
+
+### AI-assisted parts
+* Claude Code wrote the spectator, the screens, the D overlay and all 39 new tests
+* The Claude supervisor wrote the plan, checked the patch on a clean copy of `main` (all three commits apply, same tree as the branch, 826 tests passing), and checked that the spectator's games match the evaluator's
+* I made the design calls and laid out the whole task the way I wanted it, with room to compare DQN against PPO later. I merged it and checked it on the real window on my laptop
+
+### Open questions for the team
+* Confirm everything under "ANY OBJECTIONS ON"
+
+### Next task for whoever picks this up
+
+**PPO:** the final run of the frozen recipe on 10 seeds, I run it on my laptop.
+
+**DQN (Jan):** when DQN is done we need a comparison section, PPO and DQN side by side on the same eval games, the way Teddy asked for it. The spectator only loads PPO agents now, so showing DQN in it needs a small addition.
+
+**The final report (Joelle):** the spectator is ready for the presentation demo, `python -m ui --agent <run folder> --seed N`. I can give you the run folder of the agent to show.
+
 ## 2026-12-07 Stage 2 of the project: the short chain test (t23) and the final PPO recipe
 
 **Author:** Basel Swaid  
