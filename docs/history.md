@@ -2,6 +2,53 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-13 Final report: first full draft (snapshot in docs/REPORT_DRAFT.md)
+
+**Author:** Joelle  
+**Commits:** the commit that adds this entry  
+**Tests:** 826 passing, unchanged (no code changed)
+
+### Start here (the short version)
+* **The report has a first full draft:** every section of the guideline is written, in English, from this file, `docs/EXPERIMENTS.md` and the code
+* **The working copy is a shared doc** that I keep editing. `docs/REPORT_DRAFT.md` is a snapshot of it, so the team can read it and comment in the PR
+* **Still missing:** the 10-seed PPO numbers (Basel), DQN and the PPO vs DQN comparison (Jan), and the figures. The list is at the end of the draft
+* No code changed
+
+### What I did
+* Wrote the draft: abstract, project overview, problem formulation (rules, observation, actions, rewards, objective), environment and baselines, methodology, results, discussion, conclusion, references and appendices (reproduction commands, team contributions, AI use)
+* Literature: PPO, DQN, Q-learning, Stable-Baselines3, Gymnasium, Pommerman, two Pommerman papers that use action pruning like our filter (Gao et al. 2019), shielding (Alshiekh et al. 2018), invalid action masking (Huang and Ontanon 2022), curriculum learning (Narvekar et al. 2020), time limits in RL (Pardo et al. 2018) and specification gaming (Amodei et al. 2016)
+* All PPO numbers are seeds 0 and 1 from the entries 25.11 to 9.12. They get replaced by the 10-seed run
+
+### Decisions I made
+
+- **Report in English, sections in the order of the guideline**
+  - Why: the guideline and all our docs are in English
+  - Status: provisional (needs team OK)
+
+- **Main storyline: from an agent that waits to one that wins**
+  - Why: every PPO experiment changed one thing, so the results read as a path (Results 5.2), with the ablations after it (filter, trap, harder tables, t23, deterministic vs sampled)
+  - Status: provisional (needs team OK)
+
+- **The working copy stays a shared doc, git gets snapshots**
+  - Why: comments and edits are easier in a doc, git keeps the versions
+  - Status: provisional (needs team OK)
+
+### AI-assisted parts
+* Claude drafted the report from this file, `docs/EXPERIMENTS.md` and the code, and looked up and checked the references
+* I directed the structure and the content, and I review and edit every section
+
+### Open questions for the team
+* **Basel:** the final reward values and the entropy coefficient in the draft (section 2.4 and 4.6) are rebuilt from this file. Please check them against the final run's `config.json`
+* **Basel:** can the plan files of t13 to t22 go into `experiments/ppo/`, so the reproduction section can point to them?
+* **Jan:** when do you expect DQN results?
+* Team contributions (Appendix B): please check your line and add your full name
+* How does Teddy want AI use stated in the report?
+
+### Next task for whoever picks this up
+* **Me:** figures (tabular curves, PPO win rate during training) and the presentation for 31.12
+* **Basel:** the 10-seed results, then I replace the 2-seed numbers
+* **Jan:** DQN on the same evaluation protocol, then a PPO vs DQN table
+
 ## 2026-12-09 Stage 2 of the project: Agent Spectator mode (Task 20) and the team decisions from 7.12
 
 **Author:** Basel Swaid  
