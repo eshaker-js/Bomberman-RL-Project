@@ -19,11 +19,7 @@
 * Literature: PPO, DQN, Q-learning, Stable-Baselines3, Gymnasium, Pommerman, two Pommerman papers that use action pruning like our filter (Gao et al. 2019), shielding (Alshiekh et al. 2018), invalid action masking (Huang and Ontanon 2022), curriculum learning (Narvekar et al. 2020), time limits in RL (Pardo et al. 2018) and specification gaming (Amodei et al. 2016)
 * All PPO numbers are seeds 0 and 1 from the entries 25.11 to 9.12. They get replaced by the 10-seed run
 
-### Decisions I made
 
-- **Report in English, sections in the order of the guideline**
-  - Why: the guideline and all our docs are in English
-  - Status: provisional (needs team OK)
 
 - **Main storyline: from an agent that waits to one that wins**
   - Why: every PPO experiment changed one thing, so the results read as a path (Results 5.2), with the ablations after it (filter, trap, harder tables, t23, deterministic vs sampled)
@@ -37,17 +33,6 @@
 * Claude drafted the report from this file, `docs/EXPERIMENTS.md` and the code, and looked up and checked the references
 * I directed the structure and the content, and I review and edit every section
 
-### Open questions for the team
-* **Basel:** the final reward values and the entropy coefficient in the draft (section 2.4 and 4.6) are rebuilt from this file. Please check them against the final run's `config.json`
-* **Basel:** can the plan files of t13 to t22 go into `experiments/ppo/`, so the reproduction section can point to them?
-* **Jan:** when do you expect DQN results?
-* Team contributions (Appendix B): please check your line and add your full name
-* How does Teddy want AI use stated in the report?
-
-### Next task for whoever picks this up
-* **Me:** figures (tabular curves, PPO win rate during training) and the presentation for 31.12
-* **Basel:** the 10-seed results, then I replace the 2-seed numbers
-* **Jan:** DQN on the same evaluation protocol, then a PPO vs DQN table
 
 ## 2026-12-09 Stage 2 of the project: Agent Spectator mode (Task 20) and the team decisions from 7.12
 
