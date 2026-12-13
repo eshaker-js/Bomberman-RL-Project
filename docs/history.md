@@ -19,7 +19,7 @@
 * Literature: PPO, DQN, Q-learning, Stable-Baselines3, Gymnasium, Pommerman, two Pommerman papers that use action pruning like our filter (Gao et al. 2019), shielding (Alshiekh et al. 2018), invalid action masking (Huang and Ontanon 2022), curriculum learning (Narvekar et al. 2020), time limits in RL (Pardo et al. 2018) and specification gaming (Amodei et al. 2016)
 * All PPO numbers are seeds 0 and 1 from the entries 25.11 to 9.12. They get replaced by the 10-seed run
 
-
+### Decisions I made
 
 - **Main storyline: from an agent that waits to one that wins**
   - Why: every PPO experiment changed one thing, so the results read as a path (Results 5.2), with the ablations after it (filter, trap, harder tables, t23, deterministic vs sampled)
