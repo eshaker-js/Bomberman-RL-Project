@@ -174,7 +174,9 @@ class CompareScreenCase(unittest.TestCase):
 class TestCompareScreen(CompareScreenCase):
     def test_menu_opens_the_compare_screen_with_both_agents(self):
         from ui.screens import CompareScreen
-        self.frame([pygame.K_DOWN, pygame.K_DOWN, pygame.K_RETURN, pygame.K_RETURN], dt=0)
+        # start -> AGENT SPECTATOR -> agent choice: PPO VS DQN (third) -> RULE
+        self.frame([pygame.K_DOWN, pygame.K_DOWN, pygame.K_RETURN,
+                    pygame.K_DOWN, pygame.K_DOWN, pygame.K_RETURN, pygame.K_RETURN], dt=0)
         screen = self.app.screen
         self.assertIsInstance(screen, CompareScreen)
         self.assertEqual(screen.session.seed, 11)
@@ -287,6 +289,95 @@ class TestWindowAndArguments(unittest.TestCase):
         from ui.app import App
         with self.assertRaises(ValueError):
             App(pygame.Surface((1, 1)), agent2=object())
+
+
+class TestAgentChoice(CompareScreenCase):
+    """Stage 4: choose PPO, DQN or both inside the window, and Tab between them."""
+
+    def open_choice(self):
+        from ui.screens import AgentChoiceScreen
+        self.frame([pygame.K_DOWN, pygame.K_DOWN, pygame.K_RETURN], dt=0)
+        self.assertIsInstance(self.app.screen, AgentChoiceScreen)
+        return self.app.screen
+
+    def test_choices(self):
+        choice = self.open_choice()
+        self.assertEqual(choice.menu.options, ["PPO", "DQN", "PPO VS DQN"])
+        for _ in range(3):
+            self.frame([pygame.K_DOWN])
+            self.frame()  # every entry draws
+
+    def test_each_choice_plays_its_agents(self):
+        from ui.screens import CompareScreen, SpectatorScreen
+        for index, (kind, policy) in enumerate(((SpectatorScreen, Walker),
+                                                (SpectatorScreen, Waiter),
+                                                (CompareScreen, None))):
+            with self.subTest(index=index):
+                self.setUp()
+                self.open_choice()
+                self.frame([pygame.K_DOWN] * index + [pygame.K_RETURN, pygame.K_RETURN])
+                screen = self.app.screen
+                self.assertIsInstance(screen, kind)
+                self.assertEqual(screen.view, index)
+                if policy is not None:
+                    self.assertIsInstance(screen.session.agent.policy, policy)
+
+    def test_escape_goes_back_one_step(self):
+        from ui.screens import AgentChoiceScreen, SpectatorOpponentScreen, StartScreen
+        self.open_choice()
+        self.frame([pygame.K_DOWN, pygame.K_RETURN])
+        self.assertIsInstance(self.app.screen, SpectatorOpponentScreen)
+        self.frame([pygame.K_ESCAPE])
+        self.assertIsInstance(self.app.screen, AgentChoiceScreen)
+        self.assertEqual(self.app.screen.menu.index, 1)  # back on the agent it came from
+        self.frame([pygame.K_ESCAPE])
+        self.assertIsInstance(self.app.screen, StartScreen)
+
+    def test_tab_cycles_on_the_same_game(self):
+        from ui.screens import CompareScreen, SpectatorScreen
+        self.open_choice()
+        self.frame([pygame.K_RETURN, pygame.K_DOWN, pygame.K_RETURN])  # PPO vs NOISY10
+        first = self.app.screen
+        first.set_speed(2)
+        self.frame([pygame.K_d])
+        seen = []
+        for _ in range(3):
+            self.frame([pygame.K_TAB])
+            screen = self.app.screen
+            seen.append((type(screen), screen.view))
+            self.assertEqual((screen.session.seed, screen.session.opponents),
+                             (11, "noisy10"))
+            self.assertEqual((screen.speed, screen.show_danger), (2, True))
+        self.assertEqual(seen, [(SpectatorScreen, 1), (CompareScreen, 2), (SpectatorScreen, 0)])
+
+    def test_change_agent_in_pause_and_result_menus(self):
+        from ui.screens import CHANGE_AGENT, AgentChoiceScreen
+        screen = self.short_game(max_steps=3)
+        self.frame([pygame.K_ESCAPE])
+        self.assertIn(CHANGE_AGENT, screen.pause_menu.options)
+        self.frame([pygame.K_ESCAPE])
+        self.finish(screen)
+        options = screen.result_menu.options
+        self.assertEqual(options, ["NEXT GAME", "RESTART", CHANGE_AGENT, "MENU"])
+        self.frame([pygame.K_DOWN, pygame.K_DOWN, pygame.K_RETURN])
+        self.assertIsInstance(self.app.screen, AgentChoiceScreen)
+
+    def test_one_agent_has_no_choice(self):
+        from ui.app import App
+        from ui.screens import SpectatorOpponentScreen, spectator_views, with_agent_choice
+        app = App(self.window, random.Random(0), agent=stub_agent(Waiter(), "DQN"))
+        self.assertEqual([label for label, _ in spectator_views(app)], ["DQN"])
+        self.assertEqual(with_agent_choice(app, ["A", "MENU"]), ["A", "MENU"])
+        app.frame([key(pygame.K_DOWN), key(pygame.K_DOWN), key(pygame.K_RETURN)], 0)
+        self.assertIsInstance(app.screen, SpectatorOpponentScreen)
+
+    def test_same_algorithm_twice_gets_numbers(self):
+        from ui.app import App
+        from ui.screens import spectator_views
+        app = App(self.window, agent=stub_agent(Waiter(), "PPO"),
+                  agent2=stub_agent(Walker(), "MaskablePPO"))
+        self.assertEqual([label for label, _ in spectator_views(app)],
+                         ["PPO 1", "PPO 2", "PPO 1 VS PPO 2"])
 
 
 class TestEvalGames(unittest.TestCase):

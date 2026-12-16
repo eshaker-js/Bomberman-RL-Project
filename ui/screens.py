@@ -77,6 +77,7 @@ NEXT_GAME = "NEXT GAME"
 DANGER_ALPHA = (70, 170)  # alpha at the lowest and the highest danger level
 BLOCKED_DELTA = {"UP": (0, -1), "DOWN": (0, 1), "LEFT": (-1, 0), "RIGHT": (1, 0), "WAIT": (0, 0)}
 
+CHANGE_AGENT = "CHANGE AGENT"  # Task 30: with two agents loaded, back to the agent choice
 PAUSE_RESUME = "RESUME"
 PAUSE_RESTART = "RESTART"
 PAUSE_MENU = "MENU"
@@ -89,6 +90,43 @@ def menu_key(menu: Menu, key: int) -> bool:
     elif key == pygame.K_DOWN:
         menu.move(1)
     return key in CONFIRM_KEYS
+
+
+def spectator_views(app) -> list:
+    """The agent choices of the Agent Spectator (Task 30): ``[(label, [agents]), ...]``.
+
+    One agent loaded: just it. Two (``--agent2``): each alone, then both
+    side by side, for example PPO, DQN, PPO VS DQN.
+    """
+    if app.agent is None:
+        return []
+    if getattr(app, "agent2", None) is None:
+        return [(app.agent.short_name or "AGENT", [app.agent])]
+    first = app.agent.short_name or "AGENT 1"
+    second = app.agent2.short_name or "AGENT 2"
+    if first == second:  # e.g. two PPO runs
+        first, second = f"{first} 1", f"{second} 2"
+    return [(first, [app.agent]), (second, [app.agent2]),
+            (f"{first} VS {second}", [app.agent, app.agent2])]
+
+
+def spectator_screen(app, view: int, opponents, seed: int):
+    """The screen that plays view ``view`` of ``spectator_views`` on ``seed``."""
+    _, agents = spectator_views(app)[view]
+    if len(agents) == 2:
+        screen = CompareScreen(app, CompareSession(agents, opponents, seed))
+    else:
+        screen = SpectatorScreen(app, SpectatorSession(agents[0], opponents, seed))
+    screen.view = view
+    return screen
+
+
+def with_agent_choice(app, options: list) -> list:
+    """``options`` with CHANGE AGENT before MENU when two agents are loaded."""
+    if getattr(app, "agent2", None) is None:
+        return options
+    index = options.index(PAUSE_MENU)
+    return [*options[:index], CHANGE_AGENT, *options[index:]]
 
 
 class Screen:
@@ -125,6 +163,8 @@ class StartScreen(Screen):
             self.app.switch(GameScreen(self.app, GameSession(MODE_FREE, self.app.new_seed())))
         elif option == START_BOTS:
             self.app.switch(OpponentScreen(self.app))
+        elif self.app.agent is not None and getattr(self.app, "agent2", None) is not None:
+            self.app.switch(AgentChoiceScreen(self.app))  # Task 30: PPO, DQN or both
         elif self.app.agent is not None:
             self.app.switch(SpectatorOpponentScreen(self.app))
         else:
@@ -309,12 +349,17 @@ class GameScreen(Screen):
                         self.result_menu, *center)
 
 
-class SpectatorOpponentScreen(Screen):
-    """Choose the three bots the agent plays against. Esc goes back."""
+class AgentChoiceScreen(Screen):
+    """With two agents loaded (Task 30): watch the first, the second, or both side by side.
 
-    def __init__(self, app) -> None:
+    Opens the opponent choice for the chosen view. Esc goes back to the start.
+    """
+
+    def __init__(self, app, view: int = 0) -> None:
         super().__init__(app)
-        self.menu = Menu(list(SPECTATOR_CHOICES))
+        self.views = spectator_views(app)
+        self.menu = Menu([label for label, _ in self.views])
+        self.menu.index = view
 
     def handle(self, event) -> None:
         if event.type != pygame.KEYDOWN:
@@ -322,14 +367,47 @@ class SpectatorOpponentScreen(Screen):
         if event.key == pygame.K_ESCAPE:
             self.app.switch(StartScreen(self.app))
         elif menu_key(self.menu, event.key):
+            self.app.switch(SpectatorOpponentScreen(self.app, self.menu.index))
+
+    def draw(self, canvas) -> None:
+        canvas.fill(pal.rgb(pal.BLACK))
+        cx = CANVAS_W // 2
+        draw_text_centered(canvas, START_SPECTATOR, cx, 28, pal.YELLOW, scale=2)
+        draw_text_centered(canvas, "CHOOSE AGENT", cx, 52, pal.LIGHT_GREY)
+        draw_menu(canvas, self.menu, cx, 76, spacing=14)
+        _, agents = self.views[self.menu.index]
+        text = ("SAME GAME, SIDE BY SIDE" if len(agents) == 2
+                else f"{agents[0].algorithm or 'AGENT'}: {agents[0].run.name}"[:60])
+        draw_text_centered(canvas, text, cx, 130, pal.WHITE)
+        draw_text_centered(canvas, "IN GAME: TAB SWITCHES AGENT, SAME GAME", cx, CANVAS_H - 28,
+                           pal.DARK_GREY)
+        draw_text_centered(canvas, "ARROWS + ENTER    ESC BACK", cx, CANVAS_H - 16, pal.DARK_GREY)
+
+
+class SpectatorOpponentScreen(Screen):
+    """Choose the three bots the agent plays against. Esc goes back.
+
+    ``view`` (Task 30) is which ``spectator_views`` entry plays: the one
+    agent, or with two loaded the first, the second or both side by side.
+    """
+
+    def __init__(self, app, view: int = 0) -> None:
+        super().__init__(app)
+        self.view = view
+        self.menu = Menu(list(SPECTATOR_CHOICES))
+
+    def handle(self, event) -> None:
+        if event.type != pygame.KEYDOWN:
+            return
+        if event.key == pygame.K_ESCAPE:
+            if getattr(self.app, "agent2", None) is not None:
+                self.app.switch(AgentChoiceScreen(self.app, self.view))
+            else:
+                self.app.switch(StartScreen(self.app))
+        elif menu_key(self.menu, event.key):
             opponents, _ = SPECTATOR_CHOICES[self.menu.selected]
-            seed = self.app.spectator_seed()
-            if getattr(self.app, "agent2", None) is not None:  # Task 30: two agents loaded
-                session = CompareSession([self.app.agent, self.app.agent2], opponents, seed)
-                self.app.switch(CompareScreen(self.app, session))
-                return
-            session = SpectatorSession(self.app.agent, opponents, seed)
-            self.app.switch(SpectatorScreen(self.app, session))
+            self.app.switch(spectator_screen(self.app, self.view, opponents,
+                                             self.app.spectator_seed()))
 
     def draw(self, canvas) -> None:
         canvas.fill(pal.rgb(pal.BLACK))
@@ -365,12 +443,28 @@ class SpectatorScreen(GameScreen):
 
     def start(self) -> None:
         super().start()
-        self.result_menu = Menu([NEXT_GAME, PAUSE_RESTART, PAUSE_MENU])
+        self.result_menu = Menu(with_agent_choice(self.app, [NEXT_GAME, PAUSE_RESTART, PAUSE_MENU]))
         self.set_speed(self.speed)
 
     def set_speed(self, speed: int) -> None:
         self.speed = speed
         self.clock.tick_ms = TICK_MS // speed
+
+    view = 0  # Task 30: which spectator_views entry this screen plays
+
+    def switch_view(self) -> None:
+        """Tab (Task 30): the next agent view (PPO, DQN, both) on the same game, from the start."""
+        views = spectator_views(self.app)
+        if len(views) < 2:
+            return
+        screen = spectator_screen(self.app, (self.view + 1) % len(views),
+                                  self.session.opponents, self.session.seed)
+        screen.set_speed(self.speed)
+        screen.show_danger = self.show_danger
+        self.app.switch(screen)
+
+    def change_agent(self) -> None:
+        self.app.switch(AgentChoiceScreen(self.app, self.view))
 
     def next_game(self) -> None:
         self.session.new_game(self.app.spectator_seed(self.session.seed))
@@ -383,6 +477,8 @@ class SpectatorScreen(GameScreen):
         key = event.key
         if key == pygame.K_d:
             self.show_danger = not self.show_danger
+        elif key == pygame.K_TAB and not self.paused:
+            self.switch_view()
         elif key in SPEED_KEYS and not self.paused:
             self.set_speed(SPEED_KEYS[key])
         elif self.finished:
@@ -390,7 +486,8 @@ class SpectatorScreen(GameScreen):
         elif self.paused:
             self._handle_pause_key(key)
         elif key == pygame.K_ESCAPE:
-            self.pause_menu = Menu([PAUSE_RESUME, PAUSE_RESTART, NEXT_GAME, PAUSE_MENU])
+            self.pause_menu = Menu(with_agent_choice(
+                self.app, [PAUSE_RESUME, PAUSE_RESTART, NEXT_GAME, PAUSE_MENU]))
         elif key == pygame.K_n:
             self.next_game()
 
@@ -404,6 +501,8 @@ class SpectatorScreen(GameScreen):
                 self.restart()
             elif choice == NEXT_GAME:
                 self.next_game()
+            elif choice == CHANGE_AGENT:
+                self.change_agent()
             elif choice == PAUSE_MENU:
                 self.back_to_menu()
 
@@ -418,6 +517,8 @@ class SpectatorScreen(GameScreen):
                 self.next_game()
             elif choice == PAUSE_RESTART:
                 self.restart()
+            elif choice == CHANGE_AGENT:
+                self.change_agent()
             else:
                 self.back_to_menu()
 
@@ -568,7 +669,7 @@ class CompareScreen(Screen):
         self.finished = False
         self.counted = False
         self.pause_menu: Menu | None = None
-        self.result_menu = Menu([NEXT_GAME, PAUSE_RESTART, PAUSE_MENU])
+        self.result_menu = Menu(with_agent_choice(self.app, [NEXT_GAME, PAUSE_RESTART, PAUSE_MENU]))
         self.set_speed(self.speed)
 
     @property
@@ -586,6 +687,22 @@ class CompareScreen(Screen):
         self.start()
         self.counted = counted
 
+    view = 0  # Task 30: which spectator_views entry this screen plays
+
+    def switch_view(self) -> None:
+        """Tab (Task 30): the next agent view (PPO, DQN, both) on the same game, from the start."""
+        views = spectator_views(self.app)
+        if len(views) < 2:
+            return
+        screen = spectator_screen(self.app, (self.view + 1) % len(views),
+                                  self.session.opponents, self.session.seed)
+        screen.set_speed(self.speed)
+        screen.show_danger = self.show_danger
+        self.app.switch(screen)
+
+    def change_agent(self) -> None:
+        self.app.switch(AgentChoiceScreen(self.app, self.view))
+
     def next_game(self) -> None:
         self.session.new_game(self.app.spectator_seed(self.session.seed))
         self.start()
@@ -599,6 +716,8 @@ class CompareScreen(Screen):
         key = event.key
         if key == pygame.K_d:
             self.show_danger = not self.show_danger
+        elif key == pygame.K_TAB and not self.paused:
+            self.switch_view()
         elif key in SPEED_KEYS and not self.paused:
             self.set_speed(SPEED_KEYS[key])
         elif self.finished:
@@ -606,7 +725,8 @@ class CompareScreen(Screen):
         elif self.paused:
             self._handle_pause_key(key)
         elif key == pygame.K_ESCAPE:
-            self.pause_menu = Menu([PAUSE_RESUME, PAUSE_RESTART, NEXT_GAME, PAUSE_MENU])
+            self.pause_menu = Menu(with_agent_choice(
+                self.app, [PAUSE_RESUME, PAUSE_RESTART, NEXT_GAME, PAUSE_MENU]))
         elif key == pygame.K_n:
             self.next_game()
         elif key == pygame.K_r:
@@ -622,6 +742,8 @@ class CompareScreen(Screen):
                 self.restart()
             elif choice == NEXT_GAME:
                 self.next_game()
+            elif choice == CHANGE_AGENT:
+                self.change_agent()
             elif choice == PAUSE_MENU:
                 self.back_to_menu()
 
@@ -638,6 +760,8 @@ class CompareScreen(Screen):
                 self.next_game()
             elif choice == PAUSE_RESTART:
                 self.restart()
+            elif choice == CHANGE_AGENT:
+                self.change_agent()
             else:
                 self.back_to_menu()
 
