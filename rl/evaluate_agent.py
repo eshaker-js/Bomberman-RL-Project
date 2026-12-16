@@ -6,10 +6,12 @@ Run from the repository root:
     python -m rl.evaluate_agent --run runs/<tabular run> --stage full --opponents random
     python -m rl.evaluate_agent --run runs/<ppo run> --opponents noisy25 --games 200
 
-The agent kind is read from the run folder (``q_table.npz`` or
-``model.zip``). Both play greedily: the tabular agent takes its best
-Q-value (ties broken by a seeded RNG; unseen states have all-zero values),
-PPO uses ``deterministic=True``.
+The agent kind is read from the run folder (``q_table.npz``,
+``model.zip`` or, for ``rl.train_dqn``, ``model.pt``). All play greedily:
+the tabular agent takes its best Q-value (ties broken by a seeded RNG;
+unseen states have all-zero values), PPO uses ``deterministic=True``, DQN
+takes its best allowed Q-value (``rl.dqn.DQNPolicy``, with the run's own
+danger map, filter and trap, like PPO).
 
 Stages:
 
@@ -86,7 +88,9 @@ def detect_kind(run_dir: Path) -> str:
         return "tabular"
     if (run_dir / "model.zip").exists():
         return "ppo"
-    raise FileNotFoundError(f"no q_table.npz or model.zip in {run_dir}")
+    if (run_dir / "model.pt").exists():
+        return "dqn"
+    raise FileNotFoundError(f"no q_table.npz, model.zip or model.pt in {run_dir}")
 
 
 class TabularPolicy:
@@ -452,6 +456,11 @@ def main(argv: list | None = None) -> tuple[Path, dict]:
                                    else EnvConfig().max_steps)
     if kind == "tabular":
         policy = TabularPolicy(QTable.load(run / "q_table.npz"), args.first_seed)
+    elif kind == "dqn":
+        from rl.dqn import load_dqn_policy  # only needed for DQN runs
+        trained = run_settings(run)
+        policy = load_dqn_policy(run / "model.pt", trained["action_mask"], run_trap_bomb(run))
+        check_observation(policy.model, trained["danger_obs"], run / "model.pt")
     else:
         trained = run_settings(run)  # Task 13: play as it trained
         policy = PPOPolicy(run / "model.zip", action_mask=trained["action_mask"],
@@ -468,7 +477,7 @@ def main(argv: list | None = None) -> tuple[Path, dict]:
             results = evaluate_tiny(policy, args.games, max_steps)
         else:
             # Task 13: the danger map only for a run that trained with it.
-            danger = {"danger_obs": True} if kind == "ppo" and \
+            danger = {"danger_obs": True} if kind in ("ppo", "dqn") and \
                 run_settings(run)["danger_obs"] else {}
             results = evaluate_full(policy, args.opponents, args.games, args.first_seed,
                                     max_steps, **danger)

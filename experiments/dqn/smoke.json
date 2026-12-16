@@ -1,0 +1,29 @@
+{
+  "_about": "DQN smoke test: the d13_filter env (danger map, cautious filter, death3 rewards) and two short stages, with tiny replay and evaluation sizes so every part runs in about a minute on the CPU: warm-up, updates, target copies, a stage switch, evaluation, checkpoints and the resume snapshot. Run with: python -m rl.train_dqn --config experiments/dqn/smoke.json --seed 0 (add --device cuda to check the GPU). Not a result.",
+  "total_timesteps": 6000,
+  "opponents": "idle",
+  "eval_opponents": "noisy10",
+  "stages": [
+    {"opponents": "idle", "timesteps": 3000},
+    {"opponents": "noisy10", "timesteps": 3000}
+  ],
+  "env": {
+    "danger_obs": true,
+    "action_mask": "cautious",
+    "reward": {"loss": -3.0, "draw": -3.0, "crate": 0.2, "wait": -0.002,
+               "bomb_survived": 0.3}
+  },
+  "n_envs": 4,
+  "buffer_size": 4000,
+  "learning_starts": 1000,
+  "batch_size": 32,
+  "train_freq": 4,
+  "target_update_interval": 1000,
+  "exploration_transitions": 3000,
+  "log_every": 500,
+  "eval_every": 2000,
+  "eval_games": 3,
+  "checkpoint_every": 2000,
+  "checkpoint_keep_every": 2000,
+  "device": "cpu"
+}

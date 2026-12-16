@@ -33,8 +33,11 @@ def stage_starts(cfg) -> list:
     return starts
 
 
-def check_stages(cfg, seed: int | None = None) -> None:
+def check_stages(cfg, seed: int | None = None, rollout: int | None = None) -> None:
     """``ValueError`` unless ``cfg.stages`` fits the run. Nothing to check without stages.
+
+    ``rollout`` is the step count every stage must be a multiple of; ``None``
+    (PPO, the default) means ``n_envs x n_steps``. DQN passes ``n_envs``.
 
     - every stage's ``opponents`` is a training opponent (a ladder level or
       ``"idle"``) or a mixed table of 1-3 ladder levels (Task 16) and its ``timesteps`` a positive whole number of rollouts
@@ -50,7 +53,8 @@ def check_stages(cfg, seed: int | None = None) -> None:
     """
     if not cfg.stages:
         return
-    rollout = cfg.n_envs * cfg.n_steps
+    if rollout is None:
+        rollout = cfg.n_envs * cfg.n_steps
     for index, stage in enumerate(cfg.stages):
         if is_table(stage.opponents):  # Task 16: a mixed table of ladder levels
             try:
@@ -61,8 +65,10 @@ def check_stages(cfg, seed: int | None = None) -> None:
             raise ValueError(f"stages[{index}]: unknown opponents {stage.opponents!r}; "
                              f"choose from {list(TRAINING_OPPONENTS)}")
         if stage.timesteps < 1 or stage.timesteps % rollout:
+            unit = (f"n_envs x n_steps = {rollout}" if hasattr(cfg, "n_steps")
+                    else f"n_envs = {rollout}")
             raise ValueError(f"stages[{index}]: timesteps {stage.timesteps} is not a positive "
-                             f"whole number of rollouts (n_envs x n_steps = {rollout})")
+                             f"whole number of rollouts ({unit})")
     total = sum(stage.timesteps for stage in cfg.stages)
     if total != cfg.total_timesteps:
         raise ValueError(f"the stages add up to {total} timesteps, but total_timesteps is "

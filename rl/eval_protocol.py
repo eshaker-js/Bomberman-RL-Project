@@ -13,6 +13,11 @@ plays them). Every level uses the same seeds, so levels and training seeds
 are compared on the same maps. Games stop at ``EnvConfig().max_steps`` (800,
 the game's limit), whatever the run trained with.
 
+A DQN run (``rl.train_dqn``, ``model.pt``) is evaluated exactly the same
+way: its greedy policy over the allowed actions (``rl.dqn.DQNPolicy``),
+with the run's own danger map, filter and trap; ``--stochastic`` does not
+apply to it.
+
 The policy is deterministic by default. ``--stochastic`` samples actions;
 torch's global RNG is then seeded once per level (first seed + level index),
 so a stochastic evaluation is repeatable too (on the same torch thread count).
@@ -161,7 +166,7 @@ def run_protocol(run: str | Path, *, games: int = DEFAULT_GAMES, seed_offset: in
                  runs_dir: str | Path | None = None, argv: list | None = None,
                  quiet: bool = False, max_steps: int | None = None,
                  action_mask: str = "run", trap_bomb: str = "run") -> tuple[Path, list]:
-    """Evaluate the PPO run folder ``run``; return the results folder and its rows.
+    """Evaluate the PPO or DQN run folder ``run``; return the results folder and its rows.
 
     ``action_mask`` (Task 13): ``"run"`` (default) plays with the filter the
     run trained with, or one of ``rl.safety.MASK_MODES``. ``trap_bomb``
@@ -172,8 +177,11 @@ def run_protocol(run: str | Path, *, games: int = DEFAULT_GAMES, seed_offset: in
     its command line, always use ``EnvConfig().max_steps``.
     """
     run = Path(run)
-    if detect_kind(run) != "ppo":
-        raise ValueError(f"{run} is not a PPO run (no model.zip)")
+    kind = detect_kind(run)
+    if kind not in ("ppo", "dqn"):
+        raise ValueError(f"{run} is not a PPO or DQN run (no model.zip or model.pt)")
+    if kind == "dqn" and not deterministic:
+        raise ValueError("a DQN agent has no stochastic policy; drop --stochastic")
     unknown = [level for level in levels if level not in LADDER]
     if unknown:
         raise ValueError(f"unknown ladder levels {unknown}; choose from {list(LADDER)}")
@@ -189,10 +197,17 @@ def run_protocol(run: str | Path, *, games: int = DEFAULT_GAMES, seed_offset: in
     check_trap_bomb(mask, trap)
     seeds = eval_seeds(games, seed_offset)
     max_steps = max_steps or EnvConfig().max_steps
-    policy = PPOPolicy(run / "model.zip", deterministic=deterministic, action_mask=mask,
-                       trap_bomb=trap)
-    check_observation(policy.model, trained["danger_obs"], run / "model.zip")
-    settings = {"run": str(run), "kind": "ppo", "protocol": "all ladder levels",
+    if kind == "dqn":
+        from rl.dqn import load_dqn_policy  # only needed for DQN runs
+        policy = load_dqn_policy(run / "model.pt", mask, trap)
+        check_observation(policy.model, trained["danger_obs"], run / "model.pt")
+        algorithm = policy.algorithm
+    else:
+        policy = PPOPolicy(run / "model.zip", deterministic=deterministic, action_mask=mask,
+                           trap_bomb=trap)
+        check_observation(policy.model, trained["danger_obs"], run / "model.zip")
+        algorithm = "MaskablePPO" if is_maskable(policy.model) else "PPO"
+    settings = {"run": str(run), "kind": kind, "protocol": "all ladder levels",
                 "levels": list(levels), "games_per_level": games,
                 "first_seed": seeds.start, "last_seed": seeds.stop - 1,
                 "seed_offset": seed_offset, "max_steps": max_steps,
@@ -202,7 +217,7 @@ def run_protocol(run: str | Path, *, games: int = DEFAULT_GAMES, seed_offset: in
                 "danger_obs": trained["danger_obs"], "action_mask": mask,
                 "trained_action_mask": trained["action_mask"],
                 "trap_bomb": trap, "trained_trap_bomb": trained_trap,
-                "algorithm": "MaskablePPO" if is_maskable(policy.model) else "PPO"}
+                "algorithm": algorithm}
     out = new_run_dir("eval-protocol", seeds.start, runs_dir)
     with RunLog(out, "eval-protocol", seeds.start, settings,
                 argv=sys.argv if argv is None else ["-m", "rl.eval_protocol", *argv]) as log:
@@ -252,7 +267,8 @@ def _maybe(value) -> str:
 def main(argv: list | None = None) -> tuple[Path, list]:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--run", required=True, help="PPO run folder (with model.zip)")
+    parser.add_argument("--run", required=True,
+                        help="PPO run folder (model.zip) or DQN run folder (model.pt)")
     parser.add_argument("--games", type=int, default=DEFAULT_GAMES,
                         help="games per level (default 200)")
     parser.add_argument("--seed-offset", type=int, default=0,

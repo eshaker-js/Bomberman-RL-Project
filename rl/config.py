@@ -173,6 +173,59 @@ class PPOConfig:
     env_seed_offset: int = 0
 
 
+@dataclass(frozen=True)
+class DQNConfig:
+    """DQN (our own PyTorch loop) on the full-game wrapper (DQN v0). See ``rl.train_dqn``.
+
+    Every count below (``total_timesteps``, ``learning_starts``,
+    ``train_freq``, ``target_update_interval``, ``exploration_transitions``,
+    ``eval_every``, ``checkpoint_every``, ``log_every``, stage ``timesteps``)
+    is in single env transitions, summed over the ``n_envs`` envs, so it
+    means the same whatever ``n_envs`` is. The env, opponent, stage, seed and
+    evaluation fields mean exactly what they mean in ``PPOConfig``.
+    """
+
+    total_timesteps: int = 10_000  # smoke-run size; real runs override it
+    opponents: str | tuple[str, ...] = "random"
+    n_envs: int = 8
+    vec_env: str = "dummy"  # "dummy" or "subproc" (spawn), as for PPO
+    torch_threads: int = 0  # 0 = torch's own default
+    high_priority: bool = False
+    device: str = "cpu"  # "cpu" or "cuda"; evaluation of saved models stays on the CPU
+    # Replay: observations are stored as uint8 (value x 60, checked lossless).
+    buffer_size: int = 500_000
+    learning_starts: int = 50_000  # no gradient update before this many transitions
+    random_warmup: bool = True  # before learning_starts: masked uniform random actions
+    batch_size: int = 256
+    learning_rate: float = 1e-4
+    gamma: float = 0.99
+    train_freq: int = 16  # gradient_steps updates per train_freq transitions
+    gradient_steps: int = 1
+    target_update_interval: int = 40_000  # hard copy online -> target every N transitions
+    double_dqn: bool = False  # False: standard DQN target; True: Double DQN target
+    max_grad_norm: float = 10.0
+    # Linear epsilon from initial to final over the first N transitions of the run.
+    exploration_initial_eps: float = 1.0
+    exploration_final_eps: float = 0.05
+    exploration_transitions: int = 1_000_000
+    # Network: rl.networks.SmallGridCNN, then an MLP head to one Q-value per action.
+    conv_channels: tuple = (32, 64, 64)
+    features_dim: int = 256
+    net_arch: tuple = (256,)
+    env: EnvConfig = field(default_factory=EnvConfig)
+    log_every: int = 10_000  # one progress.csv row per N transitions
+    checkpoint_every: int = 0  # checkpoints/model_<steps>.pt and a resume snapshot; 0 = off
+    checkpoint_keep_every: int = 1_000_000  # keep one checkpoint per N steps, plus the latest
+    eval_every: int = 0  # evaluation during training on TRAIN_EVAL_SEEDS; 0 = off
+    eval_games: int = 50
+    eval_opponents: str | None = None
+    stages: tuple[Stage, ...] = ()  # stage timesteps: positive multiples of n_envs
+    # Start from a saved DQN model.pt (online weights; target = online; fresh
+    # optimizer and empty replay). A new phase, not a resume (see rl.train_dqn).
+    init_model: str | None = None
+    env_seed_offset: int = 0
+
+
 def config_to_dict(config) -> dict:
     """The config as plain JSON-ready data (nested dataclasses become dicts)."""
     return dataclasses.asdict(config)
