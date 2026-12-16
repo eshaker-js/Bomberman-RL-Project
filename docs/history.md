@@ -48,6 +48,37 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 - Jan — Finish seeds 5–9 unchanged. Then investigate the timeouts, try removing training aids one at a time and look into tuning or Double DQN, investigate poor performance vs random bots.
 - Joelle — Feel free to use these numbers for the report and slides. Just mark them as preliminary.
 
+## 2026-12-13 Final report: first full draft (snapshot in docs/REPORT_DRAFT.md)
+
+**Author:** Joelle  
+**Commits:** the commit that adds this entry  
+**Tests:** 826 passing, unchanged (no code changed)
+
+### Start here (the short version)
+* **The report has a first full draft:** every section of the guideline is written, in English, from this file, `docs/EXPERIMENTS.md` and the code
+* **The working copy is a shared doc** that I keep editing. `docs/REPORT_DRAFT.md` is a snapshot of it, so the team can read it and comment in the PR
+* **Still missing:** the 10-seed PPO numbers (Basel), DQN and the PPO vs DQN comparison (Jan), and the figures. The list is at the end of the draft
+* No code changed
+
+### What I did
+* Wrote the draft: abstract, project overview, problem formulation (rules, observation, actions, rewards, objective), environment and baselines, methodology, results, discussion, conclusion, references and appendices (reproduction commands, team contributions, AI use)
+* Literature: PPO, DQN, Q-learning, Stable-Baselines3, Gymnasium, Pommerman, two Pommerman papers that use action pruning like our filter (Gao et al. 2019), shielding (Alshiekh et al. 2018), invalid action masking (Huang and Ontanon 2022), curriculum learning (Narvekar et al. 2020), time limits in RL (Pardo et al. 2018) and specification gaming (Amodei et al. 2016)
+* All PPO numbers are seeds 0 and 1 from the entries 25.11 to 9.12. They get replaced by the 10-seed run
+
+### Decisions I made
+
+- **Main storyline: from an agent that waits to one that wins**
+  - Why: every PPO experiment changed one thing, so the results read as a path (Results 5.2), with the ablations after it (filter, trap, harder tables, t23, deterministic vs sampled)
+  - Status: provisional (needs team OK)
+
+- **The working copy stays a shared doc, git gets snapshots**
+  - Why: comments and edits are easier in a doc, git keeps the versions
+  - Status: provisional (needs team OK)
+
+### AI-assisted parts
+* Claude drafted the report from this file, `docs/EXPERIMENTS.md` and the code, and looked up and checked the references
+* I directed the structure and the content, and I review and edit every section
+
 ## 2026-12-09 Stage 2 of the project: Agent Spectator mode (Task 20) and the team decisions from 7.12
 
 **Author:** Basel Swaid  
