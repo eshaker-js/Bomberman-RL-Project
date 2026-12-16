@@ -2,6 +2,160 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-16 Stage 2 of the project: the final 10-seed PPO run, the no-filter arm, PPO vs DQN, and closing PPO
+
+**Author:** Basel Swaid  
+**Commits:** `4d8e4f6` `273a455` (Task 32, EXPERIMENTS.md rows) `c01472c` `105ccfe` (Task 33, final plan files and REPRODUCE.md) `416c09a` (merge PR #21), and the 4 stage commits of Task 30 (DQN in the spectator). All training and evals in this entry ran on `725fa74`  
+**Tests:** 922 run, all OK on my laptop (887 on main after PR #21 + 35 new in Task 30), 62 skipped
+
+### Start here (the short version)
+* **The final PPO agent wins 91.7% against 3 rule bots**, mean over 10 seeds, 95% CI 89.4 to 93.9, every seed between 87 and 96. The target was 70%. The rule bot itself wins 0.5% on the same games
+* **It depends completely on the safety filter.** The same 10 models with the filter off win 0 of 10,000 games and kill themselves in about 8 steps
+* **PPO trained without the filter gets nowhere.** Same recipe, same 29M steps, 10 seeds (on AWS): 1 win in 2,000 games against rule bots. So "with vs without filter, side by side" that Teddy asked for is done, at the same budget
+* **No PPO hyperparameter sweep**, because Jan's DQN uses one fixed untuned setting too, and the comparison stays fair that way
+* **PPO vs DQN: PPO wins**, 91.7% against 81.0% on Jan's first 5 seeds. Provisional until his seeds 5 to 9, but they can't change the winner
+* **The spectator now plays DQN agents too**, and PPO and DQN side by side on the same game
+* **PPO is closed.** What's left in the project is Jan's DQN and Joelle's report
+
+### Part 1: the setup (9.12)
+* Before the run I checked the plan against `final_project.pdf`. Three gaps came out: no no-filter arm at the same budget, PPO's own settings never swept, and no DQN yet
+* **Main arm on my laptop:** the frozen recipe from 7.12 (t13 7M, then t19 6M, then t20 8M, then rule_heavy without the trap 8M, about 29M steps per seed)
+  * Seeds 0 and 1 are the t22 models from 5.12, same recipe
+  * Seeds 2 to 4 reused their t13 phase from 28.11 (same code and library versions), so they only ran phases 2 to 4
+  * Seeds 5 to 9 ran all 4 phases
+  * Seeds 0 and 1 trained on `df6607f`, the rest on `725fa74`. There's no change in `rl/`, `game/` or `agents/` between the two
+* **No-filter arm on AWS**, in parallel: the same chain with the filter off in every phase (and the trap off, it needs the filter), 10 seeds, same commit and library versions. Both arms were evaluated on my laptop with the same eval
+* The launch line also ran the rule bot as the agent on the same 200 eval games, and every final model with the filter off
+* **PPO vs DQN is a head-to-head** (team, 9.12): each algorithm's best config gets 10 seeds and the same eval (eval protocol, eval seeds, opponents). The better one becomes the main algorithm. Jan was free to change anything on the training side
+
+### Part 2: what happened (11 to 15.12)
+* AWS ran 9.12 to 12.12 (about 62 h on a g4dn.2xlarge) and shut itself down. The laptop run started 11.12 at 14:11, a day late
+* 13.12: the laptop went to sleep for almost 5 hours in the middle of seed 6. It picked up where it stopped when I opened it
+* 14.12: I hibernated it to take it to class and it finished seed 8 there. Then seed 9's last phase started on battery and the battery died at 354k steps. In the evening it ran on battery again (I forgot the charger) and stopped at 966k
+* 15.12: third try on the charger, done. Seed 9 was rerun with `rl.run_ppo_seeds --continue` on the same plan folder, so it restarts from the same start model and the failed folders are ignored (they have no `model.zip`)
+* Nothing that failed touched a finished result. All 40 trainings reached their exact step count and each phase loaded the previous phase's model of the same seed
+* **Training reproduces exactly:** seed 9's three tries had the same in-training eval at step 0, and tries 2 and 3 were identical to the last digit at 500k. The laptop's eval of the AWS models also matched AWS's own eval in every count
+* About 63 h of laptop compute, the plan said 61.5. The phases against rule bots ran at about 950 steps/s, not the 1,085 I planned with
+
+### Part 3: results of the main arm (filter on, 200 games per level, eval seeds 1,000,000 to 1,000,199)
+| Seed | vs rule | vs noisy10 | whole ladder |
+|---|---|---|---|
+| 0 | 96.0 | 96.5 | 96.2 |
+| 1 | 94.5 | 95.5 | 96.1 |
+| 2 | 91.0 | 98.0 | 95.8 |
+| 3 | 91.5 | 96.5 | 93.2 |
+| 4 | 87.0 | 97.0 | 95.0 |
+| 5 | 95.0 | 96.5 | 90.7 |
+| 6 | 94.0 | 92.0 | 92.7 |
+| 7 | 87.5 | 89.5 | 62.0 |
+| 8 | 88.5 | 96.0 | 94.4 |
+| 9 | 91.5 | 97.5 | 90.4 |
+| **mean** | **91.7** | **95.5** | **90.7** |
+
+* Real wins: about 1.93 of the 3 rule bots killed per game, 2.3% timeouts, 3.5% self-kills
+* **Seed 7 is passive against weak bots:** 87.5% against rule bots, but against random bots 75.5% of games time out. It's the deterministic loop we saw in t21 and t22, when the bots never come near. It's the only reason the means against random (86.0) and noisy50 (87.9) are lower. Without seed 7 the ladder mean is 93.8
+* **Phase by phase** (mean vs rule, 10 seeds): 0.4 after t13, 46.0 after t19, 82.5 after t20, 91.7 at the end. The spread between seeds goes from 24 points after t19 to 3 at the end. Seed 4 was at 2% after t19 and still ended at 87%. So the chain is robust to a bad seed in the middle, and only 10 seeds could show that
+
+### Part 4: with vs without the filter (the 2 x 2)
+Win % against 3 rule bots, 10 seeds per cell, same 200 games:
+
+| | played with the filter | played without the filter |
+|---|---|---|
+| **trained with the filter** | **91.7** | 0.0 (0 of 2,000) |
+| **trained without the filter** | 0.0 (0 of 2,000) | 0.05 (1 of 2,000) |
+
+* **Trained with, played without:** dies by its own bomb in about 8 steps in 99% of games. The filter removed every trapping move for 29M steps, so it never learned to escape
+* **Trained without, played without:** a kamikaze. About 1 kill per game, dies in 96% of games after about 56 steps, mostly in the same blast as the bot it killed. My guess, not checked: with kill +3 and loss -3 a trade costs nothing, while a timeout costs -1 plus the step penalty
+* **Trained without, filter added at test time:** the filter blocks the suicide bombs and it has nothing else, so it hides, 81% timeouts
+* It got worse with every phase: 52.9% against noisy10 after t13, 6.6% at the end
+* To be fair in the report: the rewards and curriculum were tuned on the filter arm. So this shows the filter matters in this recipe, not that plain PPO can never do it
+
+### Part 5: hyperparameter tuning
+* I emailed Teddy on 9.12 asking whether our reward and curriculum experiments count as the tuning the PDF asks for, or whether a PPO sweep is expected. He answered that he can't say without many more details. So no ruling either way
+* **Decision (16.12): no PPO sweep.** Jan's DQN runs one fixed "v0" setting for all seeds. If only PPO got a sweep the head-to-head wouldn't be fair
+* What was tuned is the reward (8 rounds), the opponent curriculum (4 controlled comparisons), and the filter and the trap, one main change at a time with a measured result each time. PPO's own settings changed twice (ent_coef 0.05, and the smaller updates on 27.11). gamma, clip, gae_lambda, vf_coef, n_steps and network size were never varied, which goes in the report's limitations
+
+### Part 6: PPO vs DQN (provisional)
+* Jan's DQN on the same chain, seeds 0 to 4: **81.0%** against rule bots (73.5 to 84.0), whole ladder 58.9%. PPO: 91.7% and 90.7%
+* PPO's worst seed (87.0) is above DQN's best (84.0). For DQN's 10-seed mean to reach 91.7, seeds 5 to 9 would have to average over 100%. **So PPO is the main algorithm**
+* DQN is still good: 81% untuned, far over the target, and almost all its wins include a kill. Its weak spot is weak bots, it times out a lot against random bots
+* I gave Jan the full PPO side and a script that builds the final tables from his 10 eval folders
+
+### Part 7: what went into the repo (PR #21)
+* **`docs/EXPERIMENTS.md`:** 33 new rows, every kept PPO run from E2b (25.11) to the final run, the filter-off evals, the rule bot baseline and the no-filter arm. Folders, commits and steps come from each run's own `meta.json`
+* **`experiments/ppo/final/`:** the plan files of both arms, the filled copies exactly as they ran (`as_run/`), the older plans behind seeds 0 to 4 (`lineage/`), `final_chain.py` and `run_nofilter.sh`. Every plan is byte-identical to the one recorded in its run folder (SHA-256)
+* **`tests/test_final_plans.py`** (9 tests): the plans still load, the final phases equal the seeds 0 and 1 recipe, and the no-filter arm differs only in the filter and the trap
+* **`docs/REPRODUCE.md`:** the commit, versions, recipe, how to rerun both arms and every eval, and the numbers to expect. One line in the README points to it
+
+### Part 8: the spectator with DQN (Task 30)
+* `python -m ui --agent <run folder>` now loads a DQN run folder too (`model.pt`), with Jan's loader, the same way the eval protocol does. So each game is still the evaluator's game on that seed
+* **Side by side:** `python -m ui --agent <PPO run> --agent2 <DQN run>`. Both play the same seed against the same bots on one clock, with a score per side
+* With two agents loaded, AGENT SPECTATOR opens CHOOSE AGENT: PPO, DQN or PPO VS DQN. In a game Tab switches to the next one on the same game, and the pause and result menus have CHANGE AGENT
+* `--eval-game K` plays the report's eval game K (seed 1,000,000 + K), so we can show a game from the tables. `--scale 2` makes the side by side window fit a small screen
+* Nothing in `rl/`, `game/` or `agents/` changed. I don't have a DQN run folder, so the DQN parts are only tested with an untrained `model.pt` so far
+
+### Decisions I made
+
+- **Main arm on my laptop, no-filter arm on AWS in parallel, both evaluated on my laptop**
+  - Why: every earlier result came from the laptop, and running both arms one after the other would have taken about 130 hours
+  - Alternatives considered: everything on the laptop, or part of the main run on AWS once it was free (it would mix machines inside one result)
+  - Status: provisional (needs team OK)
+
+- **Reuse seeds 0 and 1 (t22) and the t13 phase of seeds 2 to 4**
+  - Why: same recipe, same code paths and same library versions, so a rerun would be the same experiment. It saved about 5.5 hours
+  - Status: provisional (needs team OK)
+
+- **No-filter arm: 10 seeds, the same recipe with the filter and the trap off**
+  - Why: Teddy asked for with and without the filter side by side, and it's only fair at the same budget
+  - Status: provisional (needs team OK)
+
+- **Seed 9 rerun with `--continue` on the same plan folder**
+  - Why: it restarts seed 9 from the same recorded start model and keeps all 5 seeds in one folder with one summary
+  - Alternatives considered: a new plan for seed 9 only
+  - Status: provisional (needs team OK)
+
+- **No PPO hyperparameter sweep**
+  - Why: DQN isn't swept either, and Teddy didn't say a sweep is needed
+  - Alternatives considered: a one-at-a-time sweep on the t13 phase, about 30 h of laptop time
+  - Status: provisional (needs team OK)
+
+- **PPO vs DQN head-to-head: 10 seeds each, the same eval, the better one is the main algorithm. DQN goes in the spectator unless it's much worse**
+  - Why: a fair way to pick the main algorithm for the report
+  - Status: team-agreed (9.12)
+
+### ANY OBJECTIONS ON:
+
+Please reply in the group if you disagree, otherwise these become team-agreed
+* The decisions marked provisional above
+* No PPO sweep
+* PPO as the main algorithm, unless Jan's seeds 5 to 9 show something we don't expect
+* PPO is closed: no more PPO training
+
+### AI-assisted parts
+* The Claude supervisor wrote the plan files, the launch guides and the AWS guide, checked every phase on a clean copy of `main` before I ran it, and wrote the analyses of the final run and the 2 x 2 from the raw eval files
+* Claude Code wrote the EXPERIMENTS.md rows, the plan files and REPRODUCE.md, and the spectator code and its 35 tests. The supervisor checked each patch on a fresh copy of `main`
+* I made the design calls, ran the whole final run and the evals on my laptop, ran the AWS arm, and applied and merged every change
+
+### Open questions for the team
+* Confirm everything under "ANY OBJECTIONS ON"
+* Where we put the final models so Teddy can get them (about 25 MB each, not in the repo)
+
+### Next task for whoever picks this up
+
+**Jan:**
+* Finish DQN seeds 5 to 9 with the same settings, then make the final PPO vs DQN tables with the script I sent you
+* **Please check every DQN part of the spectator with a real DQN run folder, I don't have one:**
+  * one DQN agent alone: `python -m ui --agent <your D22 run folder>`
+  * PPO VS DQN: `python -m ui --agent <PPO run folder> --agent2 <your D22 run folder>`
+  * the CHOOSE AGENT screen (PPO, DQN, PPO VS DQN), Tab to switch on the same game, and CHANGE AGENT in the pause and result menus
+  * `--eval-game K` with your agent, and `--scale 2`
+  * I can send you a PPO run folder (t22 seed 0) for the side by side
+* Confirm that `808596a` is exactly the code your DQN runs used (they were made on a dirty `725fa74`), and add your `protocol.csv` and `games.csv` for all 10 seeds
+* `tests/test_diagnose_dqn.py::test_parse_spec` fails on Linux (a Windows path in the test). It passes on Windows
+
+**Joelle:** I'm sending you a full handover of all my work for the report: the story from start to end, every number in tables, and where each part fits in your draft. The 10-seed numbers above replace the 2-seed numbers in the draft. For the demo: `python -m ui --agent <run folder> --eval-game K`.
+
+
 ## 2026-12-16 — DQN halfway update (5/10 seeds)
 
 **Author:** Jan Salama  
