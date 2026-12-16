@@ -83,7 +83,7 @@ class App:
 def parse_args(argv: list | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m ui", description="The game window.")
     parser.add_argument("--agent", default=None,
-                        help="run folder of a trained PPO agent (the folder "
+                        help="run folder of a trained PPO or DQN agent (the folder "
                              "rl.evaluate_agent --run takes) for the Agent Spectator")
     parser.add_argument("--seed", type=int, default=None,
                         help="spectator: play this game seed first, then the next ones")
@@ -100,7 +100,7 @@ def load_spectator_agent(run_dir: str):
         agent = load_agent(run_dir)
     except (ValueError, ImportError) as error:
         raise SystemExit(f"python -m ui: cannot load the agent from {run_dir}: {error}")
-    print(f"Agent loaded from {agent.run} (danger map {agent.danger_obs}, "
+    print(f"{agent.algorithm} agent loaded from {agent.run} (danger map {agent.danger_obs}, "
           f"filter {agent.action_mask}, trap {agent.trap_bomb})")
     return agent
 
