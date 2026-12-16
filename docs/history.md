@@ -2,6 +2,52 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-16 — DQN halfway update (5/10 seeds)
+
+**Author:** Jan Salama  
+**Commits:** `808596a` on top of `725fa74`  
+**Time spent:** ~37h across five runs, including validation and checkpoints  
+**Tests:** All 878 passing, including 52 new tests
+
+### What I did
+
+- Got DQN running on Basel’s PPO curriculum and finished training and evaluating seeds 0–4.
+- The funny part is that DQN won 81% of games against three rule bots but only 36.4% against three random bots. Most of the remaining games against random bots timed out. Across all five difficulties, DQN averaged 58.9% wins.
+- For context, Basel’s first two PPO seeds won 96% and 94.5% against rule bots. We’ll compare properly once both have 10 seeds.
+
+### How it works (only what the next person needs)
+
+- Each seed runs D13 → D19 → D20 → D22 (~29M transitions). We reuse Basel’s observations, CNN backbone, rewards, opponents and safety settings for each phase.
+- DQN applies the action mask when picking a move and when calculating the training target.
+- Run `python -m rl.eval_protocol --run <D22-run-folder>` on each final model for 200 games per difficulty.
+
+### Decisions I made
+
+- **Starting point**: Use Basel’s best PPO setup so far.
+  - Why: I wanted DQN up and running ASAP under conditions we already knew worked for PPO.
+  - Alternatives considered: Start with a stripped-down setup. We’d spend time figuring out the training conditions again before having anything to compare.
+  - Status: provisional (needs team OK)
+- **First 10 seeds**: Keep standard DQN and the same untuned settings throughout.
+  - Why: We’ll have a consistent baseline to measure future changes against.
+  - Alternatives considered: Tune halfway through or switch to Double DQN. Either would split the 10 seeds across different setups.
+  - Status: provisional (needs team OK)
+
+### AI-assisted parts
+
+- I chose the setup and approved the runs. Claude wrote the code and tests, ran training and evaluation, and helped analyze the results and draft this entry.
+
+### ANY OBJECTIONS ON:
+
+Please reply in the group if you disagree, otherwise these become team-agreed
+
+- Continuing remaining seeds with the same configuration.
+- This being the main comparison to PPO unless something substantial is found in the future.
+
+### Next task for whoever picks this up
+
+- Jan — Finish seeds 5–9 unchanged. Then investigate the timeouts, try removing training aids one at a time and look into tuning or Double DQN, investigate poor performance vs random bots.
+- Joelle — Feel free to use these numbers for the report and slides. Just mark them as preliminary.
+
 ## 2026-12-09 Stage 2 of the project: Agent Spectator mode (Task 20) and the team decisions from 7.12
 
 **Author:** Basel Swaid  
@@ -9,13 +55,15 @@
 **Tests:** 826 passing (787 before + 39 new). 4 of them need an NVIDIA GPU and are skipped without one
 
 ### Start here (the short version)
+
 * **The Agent Spectator works.** The NOT READY page from Task 4 is gone. You load a trained PPO run, pick the opponents and watch the agent play game after game in the normal game window
 * **It shows the real agent.** A spectator game on seed s is move for move the game the evaluator plays on seed s, and a test checks that
 * **The D key shows the danger map and the safety filter live**, so we can explain both in the presentation while the agent plays
-* **Nothing in `game/`, `rl/` or `agents/` changed**, it only uses the code the agent already trains and evaluates with
-* **Team decisions from 7.12:** 10 seeds for the final run, Jan does DQN, Joelle writes the final report. 
+* **Nothing in** `game/`**,** `rl/` **or** `agents/` **changed**, it only uses the code the agent already trains and evaluates with
+* **Team decisions from 7.12:** 10 seeds for the final run, Jan does DQN, Joelle writes the final report.
 
 ### Part 1: how to run it
+
 * `python -m ui --agent <run folder> [--seed N]`, the run folder is the same one `rl.evaluate_agent --run` takes (`model.zip` and `config.json`)
 * Choose AGENT SPECTATOR, then the opponents:
   * **RULE** 3 rule bots
@@ -28,18 +76,21 @@
 * The spectator only plays PPO agents for now, a DQN folder gives an error
 
 ### Part 2: what's on screen
+
 * Same animation as the human modes, the agent is character 0 and the panel calls it AGENT
 * Keys: `1` / `2` / `4` for the speed (250, 125 and 62 ms per tick), `N` next game, `D` overlay, `Esc` pause (resume, restart, next game, menu)
 * A score line over the top wall counts WIN / LOSS / DRAW / TIMEOUT since you picked the opponents, so the audience sees the win rate build up. A restarted game isn't counted twice
 * A game that reaches 800 ticks ends as TIMEOUT, the same limit as the eval
 
 ### Part 3: the D overlay
+
 * Cells a blast will reach are tinted, red for the next move and orange for later
 * A white X on every move the safety filter forbids
 * A line under the board with the last move and BOMB OK, BOMB BLOCKED or TRAP: BOMB FORCED (NO FILTER for a run trained without the filter)
 * All of it comes from `rl.danger` and `rl.safety`, the same code the agent sees, so it shows exactly what the agent knows
 
 ### Part 4: how we know it's the real agent
+
 * The key test plays the same seeds through the spectator and through `rl.evaluate_agent.evaluate_seeds`: same results, same number of steps, and the same game states move for move with a small real MaskablePPO run with the danger map and the filter
 * Smoke check in the cloud: a tiny throwaway run, `--seed 0` against rule bots lost at tick 12, and the evaluator on the same seed gives the same loss in 12 steps
 * I watched the t22 seed 0 agent (96% against rule bots) on my laptop and it looks fine
@@ -49,42 +100,40 @@
 - **Four opponent choices: 3 rule, 3 noisy10, 3 random, and the training table**
   - Why: the eval opponents plus the table it trained on, enough to show it beating the rule bots and how it plays against weaker bots
   - Status: provisional (needs team OK)
-
 - **The spectator plays the eval's games: deterministic, seed s = eval seed s, 800-tick timeout**
   - Why: what we show live is the same agent and the same games as the numbers in the report, and with `--seed` we can pick a game we know
   - Status: provisional (needs team OK)
-
 - **The 800-tick timeout is only in the spectator**
   - Why: the engine has no step limit, so the human modes stay as they were
   - Status: provisional (needs team OK)
-
 - **The D overlay (danger map, blocked moves, bomb status)**
   - Why: it lets us explain the danger map and the filter on screen during the presentation
   - Status: provisional (needs team OK)
-
 - **Saving a game as a GIF or video is a later separate task**
   - Why: a backup for the slides in case the live demo fails, but not needed to use the spectator
   - Status: open
-
 - **10 seeds for the final PPO run**
   - Why: Teddy asked for more seeds. The frozen recipe is about 7 to 7.5 hours per seed, so seeds 2 to 9 are about 60 hours on my laptop
   - Status: team-agreed (7.12)
-
 - **Jan does DQN, Joelle writes the final report**
   - Why: the two open positions from the earlier entries
   - Status: team-agreed (7.12)
 
 ### ANY OBJECTIONS ON:
+
 Please reply in the group if you disagree, otherwise these become team-agreed
+
 * The spectator as described above (opponents, keys, score line, D overlay)
 * **New rule for all three of us:** before you start working on the project, tell the group what you're working on, so nobody changes things someone else is working on live
 
 ### AI-assisted parts
+
 * Claude Code wrote the spectator, the screens, the D overlay and all 39 new tests
 * The Claude supervisor wrote the plan, checked the patch on a clean copy of `main` (all three commits apply, same tree as the branch, 826 tests passing), and checked that the spectator's games match the evaluator's
 * I made the design calls and laid out the whole task the way I wanted it, with room to compare DQN against PPO later. I merged it and checked it on the real window on my laptop
 
 ### Open questions for the team
+
 * Confirm everything under "ANY OBJECTIONS ON"
 
 ### Next task for whoever picks this up
@@ -102,6 +151,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Tests:** 787 passing, unchanged. 4 of them need an NVIDIA GPU and are skipped without one
 
 ### Start here (the short version)
+
 * **Skipping t20 doesn't pay.** t23 trains the t22 last phase (rule_heavy without the trap, 8M) straight from t19, skipping the harder table. It gets 90.5% and 93% against 3 rule bots, t22 got 96% and 94.5% on the same 200 games
 * **t23 was still learning when it stopped.** To catch up it would need about the 8M steps it skipped, so the shorter chain saves almost nothing
 * **The final PPO recipe is frozen:** t13 danger_filter 7M, then t19 trap + mixed table 6M, then t20 harder table with trap 8M, then rule_heavy without the trap 8M. About 29M steps and 7 to 7.5 hours per seed
@@ -109,36 +159,35 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * All results are seeds 0 and 1
 
 ### Part 1: t23, the short chain (6 to 7.12 night)
+
 * Same config and same 8M steps as t22 rule_heavy_notrap, the only change is the start model: each seed starts from its t19 trap_mixed model instead of its t20 harder model. Plan folder `runs/20261206-224608-204815_ppo-plan_seed0`, 7.12 00:46 to 05:44
 * The bar was t22: about 94 to 96% against 3 rule bots
 * Results against 3 rule bots (200 games, deterministic, same game seeds as t22):
-
   | Agent | wins | loss | timeout | self-kills | kills per game |
   |---|---|---|---|---|---|
   | t22 rule_heavy_notrap seed 0 | 96.0 | 3.0 | 1.0 | 2.0 | 1.93 |
   | t22 rule_heavy_notrap seed 1 | 94.5 | 5.0 | 0.5 | 2.0 | 1.94 |
   | **t23 short_notrap seed 0** | **90.5** | 6.0 | 3.0 | 3.5 | 1.87 |
   | **t23 short_notrap seed 1** | **93.0** | 5.0 | 2.0 | 1.5 | 1.86 |
-
 * Whole ladder (5 levels, 1,000 games): t23 94.9% and 94.3%, t22 96.2% and 96.1%
 * **Game by game on the same 200 games** (only t23 won / only t22 won): seed 0 7 / 18 (p 0.043), seed 1 10 / 13 (p 0.68). Seed 0 is clearly behind, seed 1 is close
 * The wins are still real fights: 96% of them include an agent kill, same as t22
 
 ### Part 2: the training curves
+
 * t23 seed 0 started from the t19 model that only won with the trap. It needed about 1.5M steps to start bombing on its own, t22 seed 0 needed one 500k stage
 * Training games against 3 rule bots (stochastic play, wins / timeouts %):
-
   | 3-rule stage | 1 | 3 | 7 | 11 | 15 (last) |
   |---|---|---|---|---|---|
   | t22 seed 0 | 72 / 11 | 81 / 6 | 83 / 6 | 84 / 4 | 85 / 3 |
   | t22 seed 1 | 75 / 11 | 82 / 7 | 80 / 7 | 85 / 5 | 83 / 5 |
   | t23 seed 0 | 6 / 56 | 26 / 45 | 60 / 20 | 65 / 17 | 77 / 8 |
   | t23 seed 1 | 34 / 38 | 60 / 20 | 69 / 13 | 72 / 12 | 77 / 9 |
-
 * t22 was flat at about 84% from halfway. t23 ends at 77% and is still going up in the last three stages
 * My reading (not tested): t23 is the same learning running behind by about the t20 phase it skipped. The 8M steps against the harder table are where the agent gets good at fighting rule bots, so starting the last phase from a weaker hunter means that phase has to teach it too
 
 ### Part 3: what this means
+
 * The full chain stays. Every phase in it now has a run showing it's needed: the filter (t13 ablation), the trap and the mixed table (t17, t18 vs t19), the harder table (t20 same_table, and t23), and training the last part without the trap (t21 vs t22)
 * t23 goes into the report as an extra row: it shows that the harder-table phase matters, not just the total number of steps
 * **What's left for PPO** is only the final run: the frozen recipe on enough seeds for the report data
@@ -149,22 +198,25 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   - Why: the short chain (t23) is below t22 and still learning, so cutting t20 saves almost no time once it's trained to the same level
   - Alternatives considered: the short chain without t20 (t23, 90.5 and 93% vs 96 and 94.5%)
   - Status: provisional (needs team OK)
-
 - **No more PPO tuning, only the final seeds run**
   - Why: every seed since t20 is over the 70% target, and t22 is the best agent we have
   - Status: provisional (needs team OK)
 
 ### ANY OBJECTIONS ON:
+
 Please reply in the group if you disagree, otherwise these become team-agreed
+
 * The frozen recipe above as the final PPO agent
 * Stopping PPO tuning here
 
 ### AI-assisted parts
+
 * No new code this time
 * The Claude supervisor wrote the t23 plan file, checked it on a clean copy of `main` (only the start model differs from t22 rule_heavy_notrap), read the training logs and wrote the analysis, including the game by game comparison with t22 on the same 200 games
 * I made the design calls and ran the training run and the evals on my laptop
 
 ### Open questions for the team
+
 * Confirm everything under "ANY OBJECTIONS ON"
 * **10 final seeds?** The same question as in the 5.12 entry. The full chain is about 7 to 7.5 hours per seed on my laptop, so seeds 2 to 9 are about 60 hours
 
@@ -174,7 +226,6 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 
 **Same open positions: DQN and the final report.** Nothing new for them since the 5.12 entry, except that the PPO recipe the report describes is now fixed.
 
-
 ## 2026-12-05 Stage 2 of the project: first wins against rule bots (t19), the harder table (t20), and training without the trap (t21, t22)
 
 **Author:** Basel Swaid  
@@ -182,6 +233,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Tests:** 787 passing, unchanged. 4 of them need an NVIDIA GPU and are skipped without one
 
 ### Start here (the short version)
+
 * **We beat the rule bots.** t19 (trap + mixed table, kill 3, timeout -1) is the first run that wins against 3 rule bots: 48.5% and 72%. Every run before it was 0 to 0.75%
 * **And it wins by killing them.** In about 95% of the wins the agent killed at least one rule bot itself, usually two
 * **A harder table works better.** t20 continued t19 with 2 and then 3 rule bots in the table: 92.5% and 92% against 3 rule bots, vs 80% and 85.5% when it kept the t19 table
@@ -190,45 +242,42 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * All results are seeds 0 and 1. The 10 seeds per final config come at the end
 
 ### Part 1: t19 results (2 to 3.12 night)
+
 * t18 with kill 1 to 3, timeout -3 to -1, the trap on, and every rule stage replaced by the mixed table (1 rule + 2 noisy10). 12 x 500k, seeds 0 and 1 from the filter agents of the ablation. Plan folder `runs/20261202-231110-495563_ppo-plan_seed0`, 3.12 01:11 to 04:46
 * Results against 3 rule bots (200 games, trap on as trained):
-
   | Agent | wins | loss | timeout | self-kills | kills per game |
   |---|---|---|---|---|---|
   | t18 (mean of 2 seeds) | 0.0 | 32.0 | 67.8 | 16.5 | 0.06 |
   | t19 seed 0 | 48.5 | 20.0 | 31.5 | 10.0 | 1.02 |
   | t19 seed 1 | 72.0 | 18.0 | 9.5 | 11.5 | 1.60 |
-
 * Against noisy10 94% and 96.5%, so the ladder didn't suffer
 * **It learned this during the run.** Wins in the mixed stages went from 6.5% to 77% (seed 0) and from 4% to 93% (seed 1). Seed 1 took off at stage 7, seed 0 two stages later, and the eval against rule bots was still going up at the end
 * Why it worked (my reading, t19 changed four things at once so it's not tested): against 3 rule bots the agent almost never won, so there was nothing to learn from. In the mixed table the two noisy10 bots often die on their own, so a win only needs the agent to beat one rule bot, and it got that 4 to 6% of the time from the first stage. Then the skill carried over to 3 rule bots
 
 ### Part 2: t19 with the trap off and with sampled moves (3.12)
-* `--trap-bomb off` at eval, same models and same 200 games:
 
+* `--trap-bomb off` at eval, same models and same 200 games:
   | t19 vs 3 rule bots | trap on | trap off | kills per game (off) |
   |---|---|---|---|
   | seed 0 | 48.5 | 2.0 | 0.37 |
   | seed 1 | 72.0 | 57.5 | 1.54 |
-
 * Seed 0 needed the trap: without it, it goes back to hiding (70.5% timeouts). Seed 1 had learned to hunt by itself
 * Against the ladder the trap changes almost nothing, noisy bots rarely get trapped
 * Sampled moves (`--stochastic`) instead of the best move: 100% against random (so the random timeouts were loops of the deterministic policy), but much worse against rule bots, 17.5% and 56%. Random moves in a close fight get it killed. **The deterministic policy is the one we present**
 
 ### Part 3: t20, harder table vs same table (3 to 4.12 night)
+
 * Continue both t19 seeds for 8M more steps (16 x 500k), new game seeds (offset 200,000), two variants:
   * `harder`: noisy10 in the even stages, 2 rule + 1 noisy10 in stages 1, 3, 5, 7, 3 rule bots in stages 9, 11, 13, 15
   * `same_table`: noisy10 in the even stages, the t19 table in every odd stage (the control)
 * Plan folder `runs/20261203-171355-765239_ppo-plan_seed0`, 3.12 19:14 to 4.12 04:18
 * Results against 3 rule bots (200 games, trap on):
-
   | Agent | wins | loss | timeout | self-kills | kills per game |
   |---|---|---|---|---|---|
   | harder seed 0 | 92.5 | 5.0 | 2.5 | 3.0 | 1.95 |
   | harder seed 1 | 92.0 | 6.5 | 1.5 | 4.5 | 1.95 |
   | same_table seed 0 | 80.0 | 14.0 | 6.0 | 9.0 | 1.77 |
   | same_table seed 1 | 85.5 | 8.0 | 6.5 | 5.5 | 1.94 |
-
 * Against the ladder 94 to 99% for both
 * **Game by game on the same 200 games:** 66 games only harder won, 28 only same_table won
 * Why: same_table won 91 to 94% of its table games from the first stage, so it had nothing left to teach. The harder table started at 55 to 73% and kept climbing. Both kill about the same, harder just dies less in the same fights
@@ -236,39 +285,35 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * **The eval curve is a sawtooth.** Every noisy10 stage drops the wins against rule bots by about 11 to 15 of 50, the next table stage wins them back. The final eval comes right after a table stage, so 92% is the top of the sawtooth
 
 ### Part 4: t20 with the trap off at eval (5.12)
-* Same models, same 200 games, trap switched off only at eval:
 
+* Same models, same 200 games, trap switched off only at eval:
   | t20 vs 3 rule bots | trap on | trap off |
   |---|---|---|
   | harder seed 0 | 92.5 | 0.0 |
   | harder seed 1 | 92.0 | 41.5 |
   | same_table seed 0 | 80.0 | 0.0 |
   | same_table seed 1 | 85.5 | 39.5 |
-
 * Same as t19: seed 0 hides without the forced bomb, seed 1 still hunts but times out about half the games
 
 ### Part 5: t21 and t22, schedule x trap (4 to 5.12)
+
 * Both start from the two t20 harder models, 8M more steps, new game seeds (offset 300,000). Two schedules:
   * `rule_heavy`: 3 rule bots in 12 of 16 stages, noisy10 only in stages 0, 4, 8, 12 (fewer dips in the sawtooth)
   * `harder_more`: the t20 harder schedule continued (the control)
 * t21 has the trap on in training, t22 the same two schedules with the trap off in training. Each model is evaluated with the trap setting it trained with
 * Plan folders `runs/20261204-234448-522311_ppo-plan_seed0` (t21, 5.12 01:44 to 11:08) and `runs/20261205-091243-643633_ppo-plan_seed0` (t22, 11:12 to 20:33)
 * Results against 3 rule bots (200 games):
-
   | Agent | trap | wins | loss | timeout | self-kills |
   |---|---|---|---|---|---|
   | t21 rule_heavy seed 0 / 1 | on | 91.0 / 92.0 | 5.5 / 4.5 | 3.5 / 3.5 | 3.0 / 1.5 |
   | t21 harder_more seed 0 / 1 | on | 91.0 / 90.0 | 7.0 / 8.0 | 2.0 / 2.0 | 4.0 / 3.0 |
   | **t22 rule_heavy_notrap seed 0 / 1** | off | **96.0 / 94.5** | 3.0 / 5.0 | 1.0 / 0.5 | 2.0 / 2.0 |
   | t22 harder_more_notrap seed 0 / 1 | off | 92.0 / 92.5 | 6.5 / 4.5 | 1.0 / 3.0 | 4.0 / 3.0 |
-
 * Both seeds together, wins out of 400:
-
   | | trap on (t21) | trap off (t22) |
   |---|---|---|
   | rule_heavy | 366 (91.5%) | **381 (95.3%)** |
   | harder_more | 362 (90.5%) | 369 (92.3%) |
-
 * **Training without the trap is at least as good.** Game by game, rule_heavy without the trap won 33 games the trap version lost, and the trap version won 18 the other one lost (p 0.049). With 2 seeds I'd say "no worse, maybe a bit better", not "better"
 * **The trap dependence goes away fast.** t22 seed 0 started at 0 of 50 wins (the t20 model with the trap off) and was at 35 of 50 after one 500k stage, and that stage was noisy10. It ended at 48 of 50
 * With the trap on, t21 didn't improve on t20 (about 91%). Without it, t22 kept climbing
@@ -277,6 +322,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * About 97% of the wins include an agent kill and timeouts are 0.5 to 3.5%, so no hiding is left. The ladder stays at 89 to 99%
 
 ### Part 6: what this means
+
 * **The trap got the agent hunting, and then it can go.** Without it the agent never learned to attack (t17, t18: 0 wins). With it, it learned to hunt (t19, t20). Once it hunts, the trap can be taken away in one 500k stage with no loss
 * **The final agent can be danger map + safety filter only**, which is simpler to present. The trap becomes a curriculum step in the story
 * The best agent so far is the chain filter base (t13, 7M) -> trap + mixed table (t19, 6M) -> harder table with trap (t20, 8M) -> rule_heavy without trap (t22, 8M), about 29M steps per seed
@@ -287,41 +333,40 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 - **Kill 3 and timeout -1 (t19)**
   - Why: with timeout -3 dying mid-game was cheaper than surviving (t18). -1 makes a timeout cost about the same as dying, and kill 3 makes each kill pay
   - Status: provisional (needs team OK)
-
 - **Training tables with mixed bots (1 rule + 2 noisy10), then 2 rule + 1 noisy10, then 3 rule**
   - Why: against 3 rule bots from the start the agent never wins, so there is nothing to learn from. The mixed table gives it wins it can learn from, the harder tables then move it up to the eval opponents
   - Alternatives considered: keeping the t19 table (same_table in t20, 80 to 85.5% vs 92%)
   - Status: provisional (needs team OK)
-
 - **The trap is a training step only, the final agent trains its last part without it**
   - Why: t22 without the trap is as good or better than with it (Part 5), and "danger map + filter" is the cleaner agent to present
   - Status: provisional (needs team OK)
-
 - **rule_heavy schedule for the last part (noisy10 in 4 of 16 stages)**
   - Why: same results as the t20 schedule, fewer sawtooth dips
   - Status: provisional (needs team OK)
-
 - **Deterministic play is the policy we present, sampled moves are a side note**
   - Why: sampled moves lose much more against rule bots (Part 2)
   - Status: provisional (needs team OK)
-
 - **Only seeds 0 and 1 while tuning, about 10 seeds per final config at the end**
   - Why: one laptop, one plan per night. Teddy asked for more seeds, they go into the final runs
   - Status: provisional (needs team OK)
 
 ### ANY OBJECTIONS ON:
+
 Please reply in the group if you disagree, otherwise these become team-agreed
+
 * Kill 3, win 3, timeout -1, loss and draw -3
 * The trap only as a training step, not in the final agent
 * The mixed and harder training tables
 * The 70% target counted with deterministic play
 
 ### AI-assisted parts
+
 * No new code this time
 * The Claude supervisor wrote the plan files, checked each plan on a clean copy of `main` (the plan loads, only the intended settings differ from the run before, a small test run trains and continues from the right models), read the training logs and wrote the analyses, including the game by game comparisons on the same 200 games
 * I made the design calls and ran every training run and eval on my laptop
 
 ### Open questions for the team
+
 * Confirm everything under "ANY OBJECTIONS ON"
 * **10 final seeds?** 10 seeds for the final data preview is enough? too much? good enough ?
 
@@ -333,7 +378,6 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 
 **DQN.** Same as last time: it needs the danger map and the filter switches and the same evaluation protocol to compare fairly.
 
-
 ## 2026-12-02 Stage 2 of the project: timeout and bomb_threat runs, the trap and the mixed table (Task 16), and the t19 run
 
 **Author:** Basel Swaid  
@@ -341,6 +385,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Tests:** 787 passing (751 before + 36 new). 4 of them need an NVIDIA GPU and are skipped without one
 
 ### Start here (the short version)
+
 * **Still 0 wins against rule bots.** Two more reward tries (t17, t18) moved the agent between hiding and dying, but it never wins
 * **t17 shows reward hacking.** The bomb_threat bonus got farmed: about 55 bombs per game next to rule bots, almost no kills, and a timeout game paid more than a win
 * **t18 shows death got too cheap.** Timeout -3 without the bonus made dying mid-game cheaper than surviving, so losses doubled and kills didn't go up
@@ -349,36 +394,36 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * **t19 starts tonight** with both, plus kill 3 and timeout -1. No results yet, they go in the next entry
 
 ### Part 1: t17, timeout -3 and bomb_threat 0.2 (29 to 30.11 night)
+
 * The aggressive mix settings plus the two Task 15 terms, seeds 0 and 1 from the filter agents of the ablation (same start as the aggressive mix, so it's a clean comparison). Plan folder `runs/20261129-211508-889227_ppo-plan_seed0`, 29.11 23:15 to 30.11 03:33
 * Results, mean over seeds 0 and 1:
-
   | Agent | wins vs rule | loss | timeout | self-kills | kills per game vs rule | wins vs noisy10 |
   |---|---|---|---|---|---|---|
   | filter + aggressive mix | 0.25 | 14.8 | 84.5 | 12.8 | 0.07 | 95.0 |
   | t17 | 0.75 | 30.3 | 69.0 | 20.0 | 0.24 | 90.0 |
-
 * **It farmed the bonus.** In the rule stages it placed about 55 bombs per game with a rule bot in range and got 0.12 kills. A timeout game against rule bots paid +10.5 in total (about +15 of it bomb_threat), more than a win against noisy10 (+8.8)
 * Seeds 2 to 4 of t17 were stopped so the GPU could go to t18
 
 ### Part 2: t18, timeout -3 only (1 to 2.12 night)
+
 * t17 with bomb_threat 0, everything else the same. Plan folder `runs/20261201-210552-655315_ppo-plan_seed0`, 1.12 23:05 to 2.12 03:35
 * Results, mean over seeds 0 and 1:
-
   | Agent | wins vs rule | loss | timeout | self-kills | kills per game vs rule |
   |---|---|---|---|---|---|
   | t17 | 0.75 | 30.3 | 69.0 | 20.0 | 0.24 |
   | t18 | 0.0 | 32.0 | 67.8 | 16.5 | 0.06 |
-
 * Against noisy10, seed 1 stayed at 93% but seed 0 fell to 23.5%. In training both seeds won 92 to 93% of every noisy10 stage, so only seed 0's deterministic play broke (it gets stuck, even against random bots). A check with sampled moves runs before t19
 * **Dying became the cheap way out.** In the rule stages a timeout game paid about -5.05 and a loss at about step 350 about -2.83. So the agent learned to die mid-game, and kills stayed at 0.06
 * Only 2 wins against rule bots in about 3,500 rule-stage training games. There was nothing for the reward to point at
 
 ### Part 3: why it never beats rule bots
+
 * Against noisy10 the agent wins 93% with about 0.5 kills per game, so most bots die by their own random moves. Against random and noisy50 it wins with 0.03 to 0.10 kills per game
 * Rule bots don't die by accident: the rule bot itself wins 0 of 100 games against 3 rule bots
 * So every reward change only moves the agent between hiding (timeouts) and dying (losses), because a win against rule bots almost never happens in training
 
 ### Part 4: the trap (Task 16)
+
 * `env.trap_bomb` (off by default, needs the safety filter on): when a bomb is safe for the agent and it takes away a living enemy's last way out, BOMB is the only allowed action
 * Uses the same escape check as the filter, run from the enemy's cell: before the bomb the enemy can escape, after it the enemy can't. An enemy already doomed by another bomb doesn't count
 * Same timing as the engine: the new bomb only blocks movement from the next step
@@ -387,6 +432,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * The trap costs almost no speed
 
 ### Part 5: mixed tables (Task 16)
+
 * A training stage can now play a list of bots, for example `["rule", "noisy10", "noisy10"]`
 * Each game the bots get random seats (drawn from the game seed), so the rule bot isn't always in the same corner
 * Such a run must set `eval_opponents`, the evaluation still plays one ladder level
@@ -394,6 +440,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * With plain names everything is exactly as before (checked: same `progress.csv` and model weights as main for a plain run and a filter run)
 
 ### Part 6: t19, started tonight
+
 * t18 with kill 1 to 3, timeout -3 to -1 (so a timeout costs about the same as dying), the trap on, and every rule stage replaced by the mixed table. Noisy10 and mixed stages alternate, 12 x 500k, seeds 0 and 1 from the same filter agents. The eval during training and the final eval are still against 3 rule bots
 * For the report: no filter vs filter vs filter + trap, side by side
 * Results in the next entry
@@ -405,6 +452,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Tests:** 751 passing (633 before + 118 new). 4 of them need an NVIDIA GPU and are skipped without one
 
 ### Start here (the short version)
+
 * **We have an agent that plays for real.** With the danger map and the safety filter it wins 93% against noisy10 bots over 5 seeds, breaks about 7 crates a game and kills bots
 * **Without the filter it mostly doesn't.** Same setup without the filter, only 2 of 5 seeds actually bomb, the rest win by walking to the gate
 * **Nothing beats rule bots, and not even the rule bot does.** The rule bot itself playing as our agent against 3 rule bots wins 0 of 100 games. Our agent stopped dying against them (it hides until the timeout), but still 0 to 0.5% wins
@@ -413,6 +461,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * **New reward term for timeouts** (merged today): a timeout now costs like a loss, so hiding is no longer free. The first run with it started tonight, no results yet
 
 ### Part 1: continuing training from a saved model (Task 12)
+
 * `PPOConfig.init_model`: a run builds its model from its own config, then loads the weights and optimizer state of a saved model (`model.zip` or any checkpoint). Everything else (rewards, entropy, opponents, stages, device) comes from the new config
 * Checked before the run folder exists: the file exists, it's one of our PPO models, same network sizes, same observation and action spaces. Every weight is compared with the file after loading
 * The new run gets its own folder and counts its steps from 0. `meta.json` records the source file, its SHA-256 and the step it was saved at
@@ -421,31 +470,30 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * README section on continuing training, plus the missing README lines for Tasks 10 and 11
 
 ### Part 2: E2b, bigger crate reward (25.11 night)
+
 * E2's shaped_explore with crates worth 0.2 instead of 0.02, trained against random, noisy25 or noisy10, 5 seeds x 1M steps. Plan folder `runs/20261125-195415-469933_ppo-plan_seed0`, 25.11 21:54 to 26.11 03:21
 * Results, mean over 5 seeds (win / loss / draw / timeout, %):
-
   | Trained vs | vs random | vs noisy25 | vs noisy10 | vs rule | crates per game | self-kills |
   |---|---|---|---|---|---|---|
   | random | 4.6 / 8.5 / 1.4 / 85.5 | 3.4 / 54.4 / 3.3 / 38.9 | 0.7 / 91.8 / 1.2 / 6.3 | 0 / 100 / 0 / 0 | 1.21 | 16.9% |
   | noisy25 | 0.3 / 23.4 / 1.8 / 74.5 | 2.9 / 66.5 / 3.1 / 27.5 | 0.9 / 94.1 / 0.8 / 4.2 | 0 / 100 / 0 / 0 | 1.78 | 45.2% |
   | noisy10 | 0 / 56.0 / 3.0 / 41.0 | 0 / 93.3 / 1.5 / 5.2 | 0 / 98.8 / 0.3 / 0.9 | 0 / 100 / 0 / 0 | 2.63 | 79.1% |
-
 * **It bombs now, then dies.** The harder the training opponents, the more crates and the more self-kills. Trained against noisy10 a game lasts 26 steps on average against noisy10
 
 ### Part 3: curriculum and death -3 (26 to 27.11)
+
 * curriculum_10M (idle 4M, then noisy25, noisy10, rule 2M each, crate 0.2), started 26.11 17:56. Plan folder `runs/20261126-155640-908613_ppo-plan_seed0`. Seeds 0 and 1 finished, then I stopped it for death3
 * Why I stopped it: in the idle stage the training logs showed "break about 3 crates then die" paid about -0.47 per game and waiting paid about -1.0. Dying early was the better deal
 * death3: continue seeds 0 and 1 from the end of the idle stage with death and draw -3 instead of -1 and bomb_survived 0.3 instead of 0.05. Plan folder `runs/20261126-221314-938603_ppo-plan_seed0`, 27.11 00:13 to 04:10
 * Results, mean over seeds 0 and 1 (win / loss / draw / timeout, %):
-
   | Run | vs random | vs noisy25 | vs noisy10 | vs rule | crates per game | self-kills |
   |---|---|---|---|---|---|---|
   | curriculum crate02 | 0 / 45.3 / 2.8 / 52.0 | 0.3 / 89.0 / 1.3 / 9.5 | 0 / 98.3 / 0.8 / 1.0 | 0 / 100 / 0 / 0 | 3.16 | 71.5% |
   | death3 | 0 / 16.5 / 1.5 / 82.0 | 0 / 57.0 / 3.0 / 40.0 | 0.2 / 89.0 / 1.8 / 9.0 | 0 / 100 / 0 / 0 | 2.28 | 35.4% |
-
 * death -3 halved the self-kills but still 0 wins, and against random it went back to mostly waiting
 
 ### Part 4: the danger map (Task 13)
+
 * `env.danger_obs` (off by default): 2 new observation channels, so the observation is 22 channels instead of 20
   * `danger_soon`: how soon each cell burns (every bomb on the board, chain reactions, range buff, lingering flames)
   * `bomb_escape`: 1 when placing a bomb now still leaves a way out
@@ -454,6 +502,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * A 22-channel run can't continue an older 20-channel model, it's refused with a clear message
 
 ### Part 5: the safety filter (Task 13)
+
 * `env.action_mask` (`off`, `board`, `cautious`, off by default): before each step, the actions that leave the agent with no way out are masked, and training uses sb3-contrib's MaskablePPO. Same idea as "shielding" (Alshiekh et al. 2018)
   * `board`: escape every bomb really on the board
   * `cautious`: the rule bot's rule, also counting bombs the opponents could drop right now
@@ -465,32 +514,31 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * The filter costs speed: 1,129 steps/s with it, 1,409 without it (seed 0 of the ablation, end of training)
 
 ### Part 6: the ablation, danger map with and without the filter (27 and 28.11)
+
 * Both from scratch, death3 rewards, smaller PPO updates (n_epochs 4, batch 512, learning rate 1e-4), idle 2M, noisy25 2M, noisy10 3M, no rule stage. 7M steps per seed
 * Seeds 0 and 1 of both variants: `runs/20261127-141112-919989_ppo-plan_seed0`, 27.11 16:11 to 22:42
 * Seeds 2, 3 and 4 of the filter: `runs/20261128-024002-405184_ppo-plan_seed2`, 28.11 04:40 to 10:06
 * Results for seeds 0 and 1 (win / loss / draw / timeout, %):
-
   | Variant | vs random | vs noisy25 | vs noisy10 | vs rule | crates per game |
   |---|---|---|---|---|---|
   | danger map + filter | 65.8 / 0 / 0 / 34.2 | 89.2 / 1.2 / 0 / 9.5 | **94.5** / 3.0 / 1.5 / 1.0 | 0 / 27.0 / 0 / 73.0 | 9.21 |
   | danger map only | 0 / 0 / 0.2 / 99.8 | 29.0 / 3.8 / 0.5 / 66.8 | 58.0 / 25.2 / 0.2 / 16.5 | 0 / 99.0 / 0 / 1.0 | 0.00 |
-
 * **The filter agent really plays:** 7 to 13 crates a game, 0.46 kills per game against noisy10, almost no self-kills
 * **Danger map only learned to never bomb.** Its 58% vs noisy10 are gate wins with 0 crates
 * Seeds 2 to 4 of the filter gave the same picture (92.2% vs noisy10), so the filter agent has 5 seeds, see Part 9
 
 ### Part 7: training the filter agent against rule bots (27 to 28.11 night)
+
 * Continued seeds 0 and 1 of the filter agent with 4M steps only against rule bots. `runs/20261127-231044-229688_ppo-plan_seed0`, 28.11 01:10 to 04:40
 * Results (win / loss / draw / timeout, %):
-
   | | vs random | vs noisy25 | vs noisy10 | vs rule |
   |---|---|---|---|---|
   | before (Part 6) | 65.8 / 0 / 0 / 34.2 | 89.2 / 1.2 / 0 / 9.5 | 94.5 / 3.0 / 1.5 / 1.0 | 0 / 27.0 / 0 / 73.0 |
   | after rule 4M | 82.2 / 0 / 0 / 17.8 | 70.8 / 1.0 / 0 / 28.2 | 59.2 / 3.8 / 1.2 / 35.8 | 0 / 10.0 / 0.2 / 89.8 |
-
 * **It learned to hide.** Losses against rule bots went down to 10%, but the timeouts went up to 90% and noisy10 fell from 94.5% to 59.2%
 
 ### Part 8: a no-filter agent that starts from the filter agent (Task 14)
+
 * `PPOConfig.init_model_convert` (off by default): a run can start from the other kind of model, a MaskablePPO filter model into plain PPO or the other way round. Same weights, checked on load. `meta.json` and `plan.json` record which kind it was and whether it was converted
 * Why: the danger-map-only agent from scratch never bombed, so I wanted a no-filter agent that starts from one that already knows how to bomb
 * First run: seeds 0 and 1, noisy25 1M, noisy10 2M, rule 3M, filter off. `runs/20261128-090801-528890_ppo-plan_seed0`, 28.11 11:08 to 14:20
@@ -498,30 +546,28 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   * So I evaluated the checkpoint at 3M (end of noisy10, before the rule stage) separately for both seeds
 * Then seeds 2, 3 and 4 the same way but stopping at 3M: `runs/20261128-235632-967696_ppo-plan_seed2`, 29.11 01:56 to 04:07
 * Results per seed at 3M (wins vs noisy10, crates per game vs noisy10):
-
   | Seed | 0 | 1 | 2 | 3 | 4 |
   |---|---|---|---|---|---|
   | wins vs noisy10 | 76.5% | 73.0% | 23.0% | 75.0% | 83.5% |
   | crates per game | 0.01 | 0.00 | 4.73 | 0.00 | 4.38 |
-
 * **Only seeds 2 and 4 really play.** Seeds 0, 1 and 3 never bomb, their wins are gate wins. Without the filter, the agent forgets how to bomb safely and goes back to not bombing
 
 ### Part 9: the aggressive mix (28.11) and the 5-seed results
+
 * Problem from Part 7: rule-only training made the agent hide. Changes, config only: noisy10 and rule stages alternate (6 x 500k each), kill 0.3 to 1.0, win 1.0 to 3.0, per step -0.001 to -0.003 (an 800-step timeout now costs 2.4, still better than dying at -3)
 * All 5 seeds from the filter agents of Part 6, 6M steps each. `runs/20261128-122135-839531_ppo-plan_seed0` (seeds 0 and 1, 28.11 14:21 to 18:53) and `runs/20261128-171429-998284_ppo-plan_seed2` (seeds 2 to 4, 28.11 19:14 to 29.11 01:56)
 * **The main table**, mean over 5 seeds (win / loss / draw / timeout, %):
-
   | Agent | vs random | vs noisy25 | vs noisy10 | vs rule | crates vs noisy10 | kills vs noisy10 |
   |---|---|---|---|---|---|---|
   | danger map + filter (Part 6) | 73.6 / 0 / 0 / 26.4 | 89.9 / 1.1 / 0.6 / 8.4 | **93.1** / 4.2 / 1.1 / 1.6 | 0.2 / 30.4 / 0.2 / 69.2 | 7.19 | 0.48 |
   | filter + aggressive mix | 89.5 / 0 / 0 / 10.5 | **95.8** / 1.0 / 0.3 / 2.9 | **93.9** / 2.8 / 0.5 / 2.8 | 0.1 / 12.4 / 0.3 / 87.2 | 6.94 | 0.45 |
   | no filter, 3M (Part 8) | 23.5 / 1.3 / 0 / 75.2 | 54.1 / 3.8 / 0.5 / 41.6 | 66.2 / 14.8 / 0.4 / 18.6 | 0 / 91.6 / 0 / 8.4 | 1.82 | 0.13 |
-
 * The aggressive mix is better against the weaker bots and keeps noisy10, but against rule bots it still hides: 87% timeouts, 1 win in 1,000 games
 * **Why nobody wins against rule bots:** our own rule bot playing as the agent against 3 rule bots, 100 games on the evaluation seeds: 0 wins, 78 timeouts, 22 losses. Against noisy10 the same rule bot wins 98%. So 4 rule bots mostly survive each other until the 800-step limit, and the 70% target is above what the hand-coded bot itself can do
 * About 47 hours of GPU runs on my laptop from 25.11 to 29.11
 
 ### Part 10: timeout penalty and bomb_threat (Task 15)
+
 * Problem: a timeout paid nothing extra in training, and Stable-Baselines3 treats a game cut at 800 steps as "the game goes on" and adds the value of the last state. So for PPO hiding until the timeout looked fine, which is part of why the agent hides against rule bots
 * `reward.timeout` (off by default): a game that reaches the step limit pays this on its last step and ends as a real end, nothing is added on top. The evaluation still counts it as a timeout
 * `reward.bomb_threat` (off by default): paid once per bomb the agent places with a living enemy in its blast range
@@ -529,6 +575,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * The run with both on (timeout -3, bomb_threat 0.2, the 5 filter seeds) started tonight at 23:15. No results yet, they go in the next entry
 
 ### Part 11: Teddy's answer (29.11)
+
 * The danger map and the safety filter are legitimate
 * The filter agent can be our main result, but we have to show it side by side with the agent without the filter
 * Losing to rule bots is fine as long as we explain why (Part 9)
@@ -540,49 +587,44 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   - Why: look at the results, fix the settings, go on with the same model instead of starting from zero
   - Alternatives considered: one long run per seed (82 hours for the curriculum)
   - Status: provisional (needs team OK)
-
 - **Death and draw -3 instead of -1, bomb_survived 0.3**
   - Why: with -1, breaking a few crates and dying paid more than surviving
   - Status: provisional (needs team OK)
-
 - **Danger map and safety filter as switches, off by default, using the rule bot's escape check**
   - Why: every run before this either waited or blew itself up. The filter takes away only the moves with no way out, PPO still learns all the rest
   - Alternatives considered: only the danger map (learned to never bomb, Part 6), only death -3 (Part 3)
   - Status: OK'd by Teddy (29.11)
-
 - **Smaller PPO updates: n_epochs 4, batch 512, learning rate 1e-4**
   - Why: in the curriculum logs the updates were way too big in the later stages (approx_kl about 0.2, clip fraction about 0.5)
   - Status: provisional (needs team OK)
-
 - **No rule stage in the ablation, rule bots trained on separately**
   - Why: in the curriculum and in death3 the rule stage wiped out the noisy25 wins
   - Status: provisional (needs team OK)
-
 - **No-filter agent starts from the filter agent and stops at 3M**
   - Why: from scratch it never bombs, and after the rule stage it stopped bombing again (Part 8)
   - Status: provisional (needs team OK)
-
 - **Aggressive mix: kill 1.0, win 3.0, per step -0.003, noisy10 and rule alternating**
   - Why: training only against rule bots taught the agent to hide
   - Status: provisional (needs team OK)
-
 - **A timeout costs like a loss (-3) and ends the game, bomb_threat 0.2, gamma stays 0.99**
   - Why: a timeout is a loss for us, and PPO saw it as "the game goes on"
   - Alternatives considered: a reward for walking toward enemies (I said no, [Basel: your reason])
   - Status: provisional (needs team OK)
-
 - **The filter agent is our main result, shown next to the no-filter agent**
   - Why: it's the only agent that really plays, and the comparison shows what the filter does
   - Status: OK'd by Teddy (29.11)
 
 ### ANY OBJECTIONS ON:
+
 Please reply in the group if you disagree, otherwise these become team-agreed
+
 * The danger map and the filter reuse two private rule bot methods (`_possible_bombs`, `_escape_after_bomb`) read only.
 * Death, draw and timeout all at -3
 * The bigger kill and win rewards of the aggressive mix
 * The filter agent as the main result
 
 ### AI-assisted parts
+
 * Claude Code wrote the code and the 118 new tests
 * The Claude supervisor wrote the specs, reviewed the plans, ran small test runs in the cloud (death -3, the danger map and the mask, the rule bot against rule bots), read the training logs, and verified on its own:
   * every patch applied to a fresh copy of `main` with the full test suite
@@ -593,6 +635,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * I made the design calls, ran every training run on my laptop, and applied and merged the code
 
 ### Open questions for the team
+
 * Confirm everything under "ANY OBJECTIONS ON"
 * **The stage 2 target** (70% wins against 3 rule bots): even the rule bot gets 0%. Do we change the target, for example to noisy10, and explain the rule bot result in the report like Teddy said?
 * **More seeds:** Teddy recommends more random seeds. My laptop does about one 5-seed experiment per night
@@ -613,6 +656,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Tests:** 633 passing (472 before + 161 new). 3 of them need an NVIDIA GPU and are skipped without one
 
 ### Start here (the short version)
+
 * **The rules are final.** the game exactly as it is in the code
 * **PPO is our main agent**, DQN comes later as the comparison (someone needs to claim it with a strong computer)
 * **I'm claiming PPO.** (if that's okay with you guys) I started it and the whole setup is already on my laptop, so I'd prefer to finish it. If someone else wants it, talk to me first and I'll walk you through exactly what I did so far, then we can swap
@@ -622,6 +666,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * **Next try is a curriculum:** training first against idle bots that never move, then harder ones. The code for it is merged
 
 ### Part 1: seeds and the evaluation protocol (Task 8)
+
 * `rl/seeds.py`: two seed ranges that **training never plays**. `EVAL_SEEDS` = 1,000,000 to 2,000,000 for the final evaluation, `TRAIN_EVAL_SEEDS` = 2,000,000 to 3,000,000 for the evaluation during training. If a training env draws one of them, it skips to the next seed (checked on 80,040 training games: 75 skipped)
 * `rl/eval_protocol.py`: every PPO run is evaluated the same way, against all 5 ladder levels, 200 games each, deterministic
 * **How the agent died**, in 6 classes: its own bomb, an opponent's bomb, or both, each from a fresh blast or from lingering flames
@@ -629,32 +674,34 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * Run folders now have microseconds in the name, so two runs started in the same second never clash
 
 ### Part 2: training options (Task 8)
+
 * `rl/train_ppo.py` can evaluate during training (`eval_every`, `eval_games`) and writes `eval_curve.csv` as it goes, so a stopped run keeps every finished evaluation. The evaluation has its own env and random numbers, so it doesn't change what the run learns
 * Checkpoints every N steps, threads, dummy or subprocess envs, and high priority on Windows (`rl/priority.py`, it also keeps the laptop awake)
 
 ### Part 3: the laptop benchmark (Task 8 and 9)
+
 * `python -m rl.benchmark_ppo --high-priority` measures how fast PPO trains on this computer and prints the best settings and the steps per seed for a night
 * Results on my laptop (i5-13500H, RTX 3050 6 GB, 23.11):
-
   | | CPU | GPU |
   |---|---|---|
   | One run vs random bots | 399.3 steps/s | **1035.0** steps/s (1 thread, dummy) |
   | One run vs rule bots | 365.9 | **703.6** (4 threads, subproc) |
   | Several runs at once (total) | 445.2 (3 runs x 4 threads) | 977.6 for 1 run, 568.8 for 2, 410.9 for 3 |
   | One 8-hour night, per seed | 2,017,280 | **5,349,376** |
-
 * On the CPU about 97% of training time is the network (the game alone runs at 11,873 steps/s), and the CPU reached 94°C and throttled. This is why we moved to the GPU
 * **On the GPU one run at a time is best.** 2 or 3 runs together are slower in total
 * 16 or 32 envs are slower than 8, so `n_envs` stays 8
-* Made a priority special thread that parses the reset info for the GPU so we can parse data much faster for it not to be a bottleneck  
+* Made a priority special thread that parses the reset info for the GPU so we can parse data much faster for it not to be a bottleneck
 
 ### Part 4: the runner and the plots (Task 8)
+
 * `python -m rl.run_ppo_seeds <plan.json>` trains every seed of every variant in a plan, evaluates each with the protocol and writes `summary.csv` and `aggregate.csv` with **95% confidence intervals**
 * `--continue runs/<plan folder>` finishes only what's left after a stop
 * `python -m rl.plot_ppo runs/<plan folder>` draws the learning curves (win rate, self-kills, game length)
 * A plan refuses to start while `total_timesteps` or `eval_every` is empty
 
 ### Part 5: training on the GPU (Task 9)
+
 * `PPOConfig.device`: `"cpu"` (default, exactly as before) or `"cuda"`. Command line: `--device cuda`
 * Stable-Baselines3 silently falls back to the CPU when CUDA is missing. Ours **stops before anything starts** and says how to check the install
 * `meta.json` records the device actually used and the GPU
@@ -663,11 +710,13 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * The CUDA torch (2.15.0+cu132) is in **a separate environment outside the repo**, the project's `.venv` stays CPU only. The README has a section on setting it up
 
 ### Part 6: the PPO pilot
+
 * PPO v0 against 3 random bots, 301,056 steps (23.11)
 * **It learned to wait.** The entropy fell to about 0.003 by 75k steps and games reached the 800-step limit by 125k
 * Why: always waiting survives 199 of 200 games against random bots and scores -0.80, a random agent dies after about 11 steps and scores about -1.02. Waiting is the best thing the v0 reward allows
 
 ### Part 7: two new reward terms (Task 10)
+
 * `wait`: paid every step the agent WAITs, and when it presses BOMB but no bomb is placed (otherwise BOMB is a free way to wait)
 * `bomb_survived`: paid when the agent's own bombs explode, break crates and the agent is still alive. A bomb that breaks nothing pays nothing
 * **Both are 0 in v0**, so v0 trains exactly the same model as before
@@ -676,11 +725,11 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * `experiments/ppo/e2_waiting.json`: the E2 plan
 
 ### Part 8: experiment E2, can PPO get past waiting? (24.11 night)
+
 * 5 variants x 5 seeds x 999,424 steps on the GPU, each evaluated with the full protocol. Plan folder `runs/20261124-150712-251629_ppo-plan_seed0`, commit `9fe7cef`
 * Variants: **v0**, **shaped** (wait -0.002, bomb_survived 0.05), **explore** (entropy bonus 0.05 instead of 0.01), **shaped_explore** (both), **shaped_explore_noisy25** (both, trained against noisy25 bots)
 * 11 hours in total: 8.3 h training, 2.6 h evaluation
 * Results, mean over 5 seeds (win / loss / draw / timeout, %):
-
   | Variant | vs random | vs noisy25 | vs noisy10 | vs rule |
   |---|---|---|---|---|
   | v0 | 0 / 0.1 / 1.1 / 98.8 | 0 / 42.6 / 4.9 / 52.5 | 0 / 92.2 / 1.1 / 6.7 | 0 / 100 / 0 / 0 |
@@ -688,13 +737,13 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   | explore | 0 / 2.0 / 1.1 / 96.9 | 0 / 45.5 / 4.4 / 50.1 | 0 / 92.4 / 0.6 / 7.0 | 0 / 100 / 0 / 0 |
   | shaped_explore | 0 / 3.3 / 2.3 / 94.4 | 0 / 49.2 / 3.3 / 47.5 | 0 / 90.8 / 0.7 / 8.5 | 0 / 100 / 0 / 0 |
   | shaped_explore_noisy25 | 0 / 1.1 / 0.3 / 98.6 | **15.4** / 35.4 / 2.4 / 46.8 | **4.9** / 87.0 / 0.9 / 7.2 | 0 / 100 / 0 / 0 |
-
 * **No variant learned to bomb:** 0 kills everywhere, at most 0.019 crates per game
 * The shaped agents dodge the wait cost by walking back and forth instead of waiting
 * `bomb_survived` is almost never earned, the agent has to bomb by chance first
 * The noisy25 wins are passive: 0 crates and 0 kills, the agent walks to the gate after the bots blow each other up. Still the first variant that wins anything, and it came from harder opponents, not from the reward
 
 ### Part 9: idle bots and curriculum stages (Task 11)
+
 * `agents/idle_bot.py`: **IdleBot** always WAITs. It's training only, never part of the ladder or an evaluation. Against it the agent can learn crates, kills and the gate win without being threatened
 * `PPOConfig.stages`: **one run trains one model through several stages** (for example idle, then noisy25, noisy10, rule), each for a fixed number of steps. The model keeps its weights, only the opponents change
 * Each stage gets new game seeds, ends with its own saved checkpoint, and is marked in `progress.csv` so the plots show where it starts
@@ -707,41 +756,38 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   - Why: every result from here on has to be on the same game
   - Alternatives considered: flames 2 ticks with each buff adding one up to 4
   - Status:
-
 - **PPO as the main algorithm, DQN as the comparison**
   - Why: PPO fits our game best, DQN is the value-based method from the course so it makes a fair comparison
   - Status: provisional (needs team OK)
-  - Not necessary: could be that DQN wins in performance and it would be our go to algorithm in the representation 
-
+  - Not necessary: could be that DQN wins in performance and it would be our go to algorithm in the representation
 - **Train on the GPU, evaluate on the CPU**
   - Why: 2.6 times faster training, one exact evaluation for every model
   - Status: provisional (needs team OK)
-
 - **The wait cost also counts a BOMB that places nothing**
   - Why: otherwise BOMB is a free way to wait
   - Status: provisional (needs team OK)
-
 - **bomb_survived only for bombs that break crates**
   - Why: paying for any survived bomb would reward bombing empty corners
   - Alternatives considered: paying per survived bomb
   - Status: provisional (needs team OK)
-
 - **E2 at 1M steps per seed**
   - Why: 25 runs fit in one night, and waiting shows up within the first 100k steps
   - Status: provisional (needs team OK)
-
 - **Curriculum: idle bots first, all stages in one run, fixed steps per stage**
   - Why: the agent can only learn to bomb if trying isn't punished right away, one run per seed keeps the comparison with E2 fair, fixed steps are the same for every seed
   - Alternatives considered: moving on when a win rate is reached (seeds would train different amounts per stage)
   - Status: provisional (needs team OK)
 
 ### ANY OBJECTIONS ON:
+
 Please reply in the group if you disagree, otherwise these become team-agreed
+
 * The two new reward terms and their values
 * Not bit-identical results on the GPU
 * The curriculum with idle bots first
 
 ### AI-assisted parts
+
 * Claude Code wrote all the code and the 161 new tests
 * The Claude supervisor wrote the specs, reviewed the plans, ran the pilot, and verified the result on its own:
   * every patch applied to a fresh copy of `main` with the full test suite
@@ -753,6 +799,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * I made the design calls, ran the benchmarks and E2 on my laptop, and applied and merged the code
 
 ### Open questions for the team
+
 * Confirm everything under "ANY OBJECTIONS ON"
 * **Where we train:** my laptop's GPU does one experiment per night. Jan's GPU is an option to start the DQN training, open to more options  (CUDA torch, tests, benchmark)
 * **DQN memory:** the default replay buffer of 1M observations is about 19 GB, it has to be cut to 100k to 200k
@@ -761,10 +808,11 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 ### Next task for whoever picks this up
 
 **Open positions: DQN and the final report.** PPO is taken (me, see above), these two are free:
- 
+
 **DQN training until it's done.** DQN is our comparison for PPO, so it should run on the same game, the same opponents and the same evaluation protocol (`rl/eval_protocol.py`, 5 levels x 200 games, `EVAL_SEEDS`). Start with a short run to see how fast it trains on your machine, cut the replay buffer (the default 1M observations is about 19 GB, 100k to 200k is 2 to 4 GB), and expect it to learn to wait too, like PPO did. The E2 results and the reward terms from Task 10 are there to reuse. It's done when DQN has 5 seeds evaluated with the protocol and logged in `docs/EXPERIMENTS.md`, so the report can compare it to PPO.
- 
+
 **The final report.** This covers everything we hand in besides the code: the written report, the literature review, the presentation and the reproduction steps. Everything for it so far is in this file and in `docs/EXPERIMENTS.md`: the problem formulation (observation, actions, rewards in `rl/config.py`), the tabular results, the PPO pilot and E2. It needs an owner who starts the structure now and fills in the results as they come:
+
 * **The written report:** 8 to 20 pages (not counting references), Arial 12, 1.5 line spacing, one-inch margins. Sections from the guideline: Project Overview, Problem Formulation, Methodology (algorithms, implementation, hyperparameter tuning), Results (numbers and what the agent actually does), Discussion (comparison to existing work, limitations), Conclusion. Also a part on what's new in our approach (the opponent ladder, the curriculum with idle bots)
 * **The literature review:** why PPO and DQN fit our problem, backed by papers, and the existing work we compare to in the Discussion
 * **The presentation:** 15 minutes on 31.12 with slides, 10% of the grade. The spectator mode (after training) gives us the demo
@@ -778,6 +826,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Tests:** 472 passing (457 before + 15 new in `tests/test_sweep_tabular.py`)
 
 ### Start here (the short version)
+
 * **The tabular half of stage 2 is done:** Q-learning on the tiny stage, 4 hyperparameters, 5 to 20 seeds each, plus a confirmation on 20 seeds never used for tuning
 * **Main result:** alpha = 1.0 learns about **twice as fast** as v0 (alpha = 0.1) and always finds the shortest route. Confirmed on seeds 100 to 119: faster on 19 of 20 seeds (sign test p = 0.00004)
 * **The tabular agent fails completely on the full game** (0% wins, about 90% self-kills): its state cannot see crates or opponents. This is our argument for PPO
@@ -785,6 +834,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * All runs are on commit `b3202a3` with a clean working tree, logged in `docs/EXPERIMENTS.md`
 
 ### What I did
+
 * `rl/sweep_tabular.py`: runs a hyperparameter sweep over several seeds and writes summary tables
 * `rl/plot_tabular.py`: one learning-curve figure per parameter
 * `tests/test_sweep_tabular.py`: 15 tests
@@ -793,6 +843,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * `requirements.txt`: added `matplotlib` (only needed for the figures)
 
 ### How it works
+
 * `python -m rl.sweep_tabular` runs the default plan with 5 seeds. `--plan experiments/tabular/alpha.json --seeds 20` runs another plan
 * **One parameter at a time:** every config is v0 with exactly one value changed. v0 itself runs once per seed and is shared by all groups (13 configs, not 16)
 * Every 50 episodes the **greedy** policy (no exploration) plays one game. `learned_at` = the first checkpoint from which every later one succeeds
@@ -802,6 +853,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * `python -m rl.plot_tabular runs/<sweep folder>` writes `plots/<param>.png`: left the share of seeds whose greedy policy solves the stage, right the training success (moving average, mean and std over seeds)
 
 ### Results
+
 Main sweep, 5 seeds (`learned_at` = mean and std over seeds, lower is faster):
 
 | Parameter | Value | Solved | Optimal | learned_at |
@@ -830,6 +882,7 @@ v0 agent (seed 0) on the full game, 100 games each:
 | 3 rule | 0% | 0% | 100% | 0% | 91% |
 
 ### What we learned
+
 * **alpha has the largest effect.** 0.1 and below are clearly slower. From 0.3 up it is a plateau within the noise, even with 20 seeds
 * **alpha = 1.0 works because the tiny stage is deterministic:** the same action in the same state always gives the same result, so there is no noise to average. This should not carry over to the full game
 * **gamma barely matters** because an episode is only about 7 steps long
@@ -844,37 +897,36 @@ v0 agent (seed 0) on the full game, 100 games each:
   - Why: training success is capped by exploration (epsilon 0.05), so it never shows when the policy is learned
   - Alternatives considered: 90% training success over 100 episodes (v0 only reached 83%)
   - Status: provisional (needs team OK)
-
 - **One parameter at a time, v0 shared**
   - Why: every difference comes from one value, 13 configs instead of a 216 config grid
   - Alternatives considered: a full grid (misses nothing, but 16 times more runs and harder to read)
   - Status: provisional (needs team OK)
-
 - **Confirm on seeds never used for tuning (100 to 119)**
   - Why: choosing and confirming on the same seeds would overstate the gain
   - Status: provisional (needs team OK)
-
 - **Tuned tiny-stage config: alpha = 1.0, everything else v0**
   - Why: fastest, optimal route on every seed, and a single change keeps the comparison clean
   - Alternatives considered: alpha 1.0 with epsilon decay 0.5 (faster maybe, but never tested together)
   - Status: provisional. `TabularConfig` in `rl/config.py` is unchanged, it is the team's call whether v0 should become 1.0
-
 - **matplotlib in requirements.txt**
   - Why: the figures for the report. Only `rl.plot_tabular` imports it, its test skips without it
   - Status: provisional (needs team OK)
 
 ### AI-assisted parts
+
 * Claude wrote the sweep, plot and test code and the hook, checked the 7-step optimum by exhaustive search, and checked that the results are identical on two different machines
 * I chose the tuned config, ran every experiment on my machine, and committed
 
 ### Open questions for the team
+
 * **Who takes PPO?** The M1 done-criterion (a trained agent beats random bots over 3 seeds) can only be reached with PPO
 * OK to add `matplotlib`?
-* **Small bug in `new_run_dir`:** folders are named by the second, so two runs of the same kind and seed started in the same second crash with `FileExistsError` (happened with `evaluate_agent` run twice quickly). The sweep avoids it with subfolders. Possible fix: add milliseconds or a counter
+* **Small bug in** `new_run_dir`**:** folders are named by the second, so two runs of the same kind and seed started in the same second crash with `FileExistsError` (happened with `evaluate_agent` run twice quickly). The sweep avoids it with subfolders. Possible fix: add milliseconds or a counter
 * The epsilon schedule depends on the episode count. Should it decay over a fixed number of episodes instead?
 * Should the v0 tabular alpha become 1.0?
 
 ### Next task for whoever picks this up
+
 **Stage 2, part 2: PPO.** First measure how long PPO training takes on your machine with a short run, then train PPO against `random` with several seeds, find how many steps and which settings it needs before it stops just waiting, evaluate on unseen seeds, log in `docs/EXPERIMENTS.md`, and climb the ladder. `rl/sweep_tabular.py` shows a pattern for running seeds and summarising them.
 
 ## 2026-11-10 Buffs, fuse 4 everywhere, last items of stage 1 of the project (Task 7)
@@ -884,6 +936,7 @@ v0 agent (seed 0) on the full game, 100 games each:
 **Tests:** 457 passing (353 before + 104 new)
 
 ### Start here (the short version)
+
 * **Stage 1 of the project is finished.** Everything is set up for training
 * **The game is now fuse 4 everywhere:** humans in the UI, the bots, the evaluation and the agent all play the exact same rules
 * **Three buffs:** bigger blast (range), extra bomb, and burn (fire that lasts longer around the bomb). Speed was dropped
@@ -892,19 +945,19 @@ v0 agent (seed 0) on the full game, 100 games each:
 * **Install the RL packages** (`pip install -r requirements.txt`), otherwise 72+ tests are skipped and you aren't really testing the RL code
 
 ### The rules now
+
 * `GAME_RULES` = fuse **4**, flames **4**, buffs on. The engine defaults (fuse 4, flames 1, no buffs) didn't change, so the old tests still describe the original game
 * Games stop at **800 steps** in both training and evaluation (evaluation used 400 before)
 * With buffs off the engine plays **exactly** like before (checked on 20,000 random games against the old engine)
 
 ### Part 1: buffs in the engine
-* All buff numbers live in **one place**, `BUFF_RULES` in `game/environment.py` (v0):
 
+* All buff numbers live in **one place**, `BUFF_RULES` in `game/environment.py` (v0):
   | Buff | Effect per pickup | Start | Max | Drop chance |
   |---|---|---|---|---|
   | Range | +1 blast range | 2 | 5 | 15% |
   | Extra bomb | +1 bomb at the same time | 1 | 3 | 15% |
   | Burn | +1 burn level | 0 | 2 | 10% |
-
 * **Burn:** level 1 = the bomb's cell and 1 tile each way burn **5** ticks, level 2 = 2 tiles each way burn **6** ticks. The rest of the blast burns the normal 4. It never goes past the blast
 * **Drops:** each destroyed crate rolls once (40% total, about 6 to 7 buffs per game). The gate crate never drops. Drops use their **own random stream**, so a seed still gives exactly the same crates
 * **Pickup:** walk onto it. If two characters land on it together, a random one gets it (not the lowest id, that would always favour our agent)
@@ -915,11 +968,11 @@ v0 agent (seed 0) on the full game, 100 games each:
 * `start_buffs` lets a game start with characters already buffed (used by the measurement tool, maybe useful for curriculum later)
 
 ### Part 2: bots and evaluation
+
 * **Rule bot**: reads each bomb's own range and burn, handles several bombs, and only places a second bomb if it can still escape everything
 * **A bug the builder found (part 2b):** when ranges were different, the bot thought an opponent's *possible* bomb would stop its own longer blast, so it walked into its own fire. Fixed, with a test. Without buffs the bot plays exactly as before (240 of 240 games identical)
 * New tool `agents/buff_eval.py`: the rule bot starts with a buff against 3 rule bots or 3 `noisy25` bots, and reports wins, survival, kills and self-kills
 * **The ladder still gets harder level by level** (200 games each, final code):
-
   | Level | Win as agent vs 3 random | Rule bot's win vs 3 of this level |
   |---|---|---|
   | random | 0% | 100% |
@@ -931,18 +984,21 @@ v0 agent (seed 0) on the full game, 100 games each:
   The noisy levels are much weaker as agents with fuse 4 than with fuse 9 (noisy25 was 59.5%)
 
 ### Part 3: what the agent sees and gets
+
 * The observation now has **20 layers** (was 10). New: each bomb's range and burn, buffs on the floor (one layer per type), my bombs left, my range, my burn, and each opponent's range, bombs left and burn. Everything stays between 0 and 1
 * The agent still has **6 actions**
 * New reward term `buff` for picking up a buff, only when it really raises a level. **v0 = 0** (off)
 * The tabular tiny stage stays without buffs
 
 ### Part 4: UI
+
 * Three original buff icons that bob on the floor, a pop when they drop, a sparkle when picked up, a puff when destroyed
 * Cells burning longer than normal are drawn as **pink embers**
 * The side panel shows each character's levels as pips
 * Buffs are drawn above flames, otherwise a fresh drop would be hidden under its own crate's fire
 
 ### Part 5 and 6: README and a Windows fix
+
 * README: a new section with the `rl/` commands and the buff rules, plus the sentences that became false (fuse 9, one bomb)
 * **Windows bug (from Task 6):** the PPO script never closed its `progress.csv`, and Windows can't delete an open file, so 2 tests failed on Windows only. Now every log file and training env is closed, even if a run crashes. 5 new tests check it
 
@@ -952,40 +1008,36 @@ v0 agent (seed 0) on the full game, 100 games each:
   - Why: the bomb reward arrives 4 ticks after placing instead of 9, so the agent learns faster, and one rule set means the agent never plays different rules than it trained on
   - Alternatives considered: fuse 9 for humans and 4 for training (the agent would misjudge bombs in the real game)
   - Status: provisional (needs team OK)
-
 - **Keep the 800 step limit, also in evaluation**
   - Why: better a long game than cutting one off early
   - Status: provisional (needs team OK)
-
 - **Three buffs, speed dropped**
   - Why: speed changes how movement works and brought too many edge cases (two moves per tick, fire on the middle tile, 22 actions). Range, extra bomb and burn only touch bombs
   - Alternatives considered: speed as 2 moves per tick
   - Status: provisional (needs team OK), speed can come back later as an extra
-
 - **Burn 5 then 6 ticks**
   - Why: 8 ticks would trap the agent in its own fire a lot early in training
   - Alternatives considered: 6 then 8 ticks
   - Status: provisional (needs team OK)
-
 - **Drop rates 15% / 15% / 10%**
   - Why: about 6 to 7 buffs per game, more chaotic
   - Status: provisional, to decide again with the trained agent
-
 - **Random tie when two characters take the same buff**
   - Why: lowest id would always favour our agent
   - Status: provisional (needs team OK)
-
 - **Buff reward off (0) for now**
   - Why: first see if the agent picks buffs up on its own
   - Status: provisional (needs team OK)
 
 ### ANY OBJECTIONS ON:
+
 * Fuse 4 everywhere and the 800 step limit
 * The three buffs and their numbers in `BUFF_RULES`
 * Dropping speed
 * The 20 observation layers
 
 ### AI-assisted parts
+
 * Claude Code wrote all the code and the 104 new tests
 * The Claude supervisor wrote the spec, reviewed the plan, and verified the result on its own:
   * the engine with buffs off against the old engine on 20,000 random games
@@ -997,6 +1049,7 @@ v0 agent (seed 0) on the full game, 100 games each:
 * I made the design calls (fuse, buffs, burn, drop rates), and applied and merged the code
 
 ### Open questions for the team
+
 * **Extra bomb max 2 or 3?** With fuse 4 you need a new cell for every bomb, so you can place one at most every other tick, and your first bomb explodes 4 ticks after you placed it. A third bomb can only go down on the tick your first one explodes, so level 3 almost does nothing
 * **Drop rates:** the buff measurement only measures our simple bot (it can't escape long blasts and almost never uses a second bomb). Decide with the trained agent
 * README line 5 still says there's no training code
@@ -1012,32 +1065,35 @@ v0 agent (seed 0) on the full game, 100 games each:
 **Tests:** 353 passing (256 before + 97 new).
 
 ### Start here (the short version)
+
 * Stage 1 of the project is now about **setup only**: everything needed so stage 2 of the project can start training on day one. **Nothing was trained for real yet**, only tiny smoke runs to prove every script works end to end
 * Four new pieces:
   1. **Evaluation can play the real game timing** (`--game-rules`)
   2. **An opponent ladder** from easy to hard: `random < noisy50 < noisy25 < noisy10 < rule`
   3. **A Gym wrapper** in `rl/` that turns our game into a standard RL environment
   4. **Training scripts** for tabular Q-learning and PPO, an agent evaluator, and run logging
-* **Every MDP number (rewards, step limit, hyperparameters) lives in one file: `rl/config.py`**, marked v0. Changing a value never needs code changes
+* **Every MDP number (rewards, step limit, hyperparameters) lives in one file:** `rl/config.py`, marked v0. Changing a value never needs code changes
 
 ### New packages
+
 * `requirements.txt` now has `numpy`, `gymnasium`, `torch` and `stable-baselines3` (min versions that work on Python 3.10 to 3.13)
 * Install: `pip install -r requirements.txt` (on Windows this gives the small CPU torch automatically)
 * On Linux run `pip install torch --index-url https://download.pytorch.org/whl/cpu` first or pip downloads several GB of GPU libraries we don't need
 * You can still play the game and run the old tests without these packages, the RL tests just skip
 
 ### Part 1: evaluation with the real rules
+
 * `agents/match.py`: `play_game(..., rules=None)`. No `rules` means exactly the old behavior (checked on 150 games against the old file)
 * `agents/evaluate.py`: new `--game-rules` flag, and the output now prints which rules were used
 * Run: `python -m agents.evaluate --games 200 --game-rules`
 * Result with the real rules: rule bot as agent vs 3 random bots wins 100%, random bot wins 0%
 
 ### Part 2: opponent difficulty ladder
+
 * New file `agents/noisy_bot.py`: a rule bot that takes a random action some % of the time (Joelle's `rule_bot.py` and `random_bot.py` are untouched)
 * `LADDER` has 5 levels: `random`, `noisy50` (50% random), `noisy25`, `noisy10`, `rule`
 * Run both ladder tables: `python -m agents.ladder_eval --games 200 --game-rules`
 * It really is a ladder (200 games each, real rules):
-
   | Level | Win as agent vs 3 random | Rule bot's win vs 3 of this level |
   |---|---|---|
   | random | 0% | 100% |
@@ -1045,10 +1101,10 @@ v0 agent (seed 0) on the full game, 100 games each:
   | noisy25 | 59.5% | 75.5% |
   | noisy10 | 83.5% | 27% |
   | rule | 100% | 0% (90.5% timeouts) |
-
 * Why it matters: stage 2 of the project can train in steps (random first, then harder levels) instead of jumping straight from "opponents kill themselves" to "opponents never die"
 
 ### Part 3: the Gym wrapper (`rl/`)
+
 * `rl/bomberman_env.py`: `BombermanGymEnv(opponents=...)`, a standard Gymnasium environment around our engine. **The engine itself is untouched**
 * Always plays the real game: `GAME_RULES` and random crates
 * **Opponents** are a parameter:
@@ -1070,7 +1126,6 @@ v0 agent (seed 0) on the full game, 100 games each:
   10. "my bomb is ready" (the whole layer is 1 or 0)
 * The observation can be built **from any character's point of view** (`encode_observation(state, me)`), so a frozen agent playing as an NPC sees itself as "me"
 * **Reward v0** (all in `rl/config.py`):
-
   | Event | Reward |
   |---|---|
   | win | +1.0 |
@@ -1080,13 +1135,13 @@ v0 agent (seed 0) on the full game, 100 games each:
   | each crate my blast destroyed | +0.02 |
   | every step | −0.001 |
   | a move that didn't move me (wall, crate, bomb) | −0.01 |
-
 * `info["reward_terms"]` shows how much each term contributed on every step, useful in stage 2 of the project to see *why* the agent gets its reward
 * **Episode ends** (`terminated`) on win, loss or draw. **Cut off** (`truncated`) after 800 steps (about 3.3 minutes of play)
 * Seeds match `play_game`: `env.reset(seed=5)` is exactly the same game as the bot evaluation with seed 5, so agents and bots are compared on identical games
 * Passes Gymnasium's official `check_env`
 
 ### Part 4: training scripts and logging (smoke runs only)
+
 * **Tabular Q-learning** (our own code, no library): `python -m rl.train_tabular --episodes 3000 --seed 0`
   * Plays a **tiny practice stage** (`rl/tabular_env.py`): single player, fixed map, the episode ends when the first crate is destroyed or the agent dies
   * Reward: +1 crate destroyed while alive, −1 death, −0.001 per step
@@ -1106,48 +1161,44 @@ v0 agent (seed 0) on the full game, 100 games each:
   - Why: experiments should start on a finished setup, not one that keeps changing
   - Alternatives considered: first training runs already in stage 1 (would mix building and research)
   - Status: provisional (needs team OK)
-
 - **All MDP values in one config file, marked v0**
   - Why: the team can change any number at the meeting without anyone rewriting code
   - Alternatives considered: values spread across the scripts
   - Status: provisional (needs team OK)
-
 - **The reward v0 table above, with the win larger than everything else combined**
   - Why: kills and crates guide the agent but never pay more than winning, so kamikaze kills don't pay off
   - Alternatives considered: only win/loss rewards (very slow to learn), bigger kill rewards (risk of suicide attacks)
   - Status: provisional (needs team OK)
-
 - **Episode cut off at 800 steps**
   - Why: long enough to finish a real game, short enough that a waiting agent doesn't run forever
   - Alternatives considered: 400 (the evaluation limit, too short with the 9 tick fuse)
   - Status: provisional (needs team OK)
-
 - **Tabular only on a tiny stage**
   - Why: a table can't hold the full game, the tiny stage is our "fundamentals" algorithm from the course
   - Alternatives considered: tabular on the full game (billions of states, can't work)
   - Status: provisional (needs team OK)
-
 - **PPO first, DQN in stage 2 of the project**
   - Why: PPO is more forgiving for a first setup
   - Status: provisional (needs team OK)
-
 - **NPCs without a controller stand still**
   - Why: lets us build an easy "target practice" stage for the curriculum later
   - Alternatives considered: removing extra NPCs (changes the game)
   - Status: provisional (needs team OK)
-
 - **Opponent ladder levels 50%, 25% and 10% random**
   - Why: the two tables above show each step really is harder
   - Status: provisional (needs team OK)
 
 ### ANY OBJECTIONS ON:
+
 Please reply in the group if you disagree, otherwise these become team-agreed
+
 * The reward values, the 800 step limit and the PPO and tabular settings in `rl/config.py`
 * The observation layers
 * The ladder levels
 * Moving all real training to stage 2 of the project
 
 ### AI-assisted parts
+
 * Claude Code wrote all the code and the 97 new tests
 * The Claude supervisor planned the spec, reviewed the plan, and verified the result on its own machine with every package installed:
   * every part's tests
@@ -1158,6 +1209,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * I made the design calls and applied and merged the code
 
 ### Open questions for the team
+
 * Confirm everything under "ANY OBJECTIONS ON"
 * **Buffs** (bigger blast, speed) are the last game item of stage 1 of the project. We need to decide how speed works when one step is one tile
 * Literature review and report skeleton: who takes them (the guideline wants the algorithm choice justified with state of the art research)
@@ -1178,12 +1230,14 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Tests:** 256 passing (104 before today + 109 UI + 43 timing) and UI tests skip cleanly without pygame
 
 ### What I did
+
 * Built a playable retro game window in `ui/` (Task 4)
 * Measured the original game's timing from a gameplay video and matched our game to it (Task 5)
 * Updated the rule bot so it understands the new timing
 * Each task was planned first, reviewed, built in stages and verified before merging
 
 ### How it works
+
 * Start the game with `python -m ui` from the repo folder
 * Start screen has three modes
   * **Free World** you alone with no bots to test the rules
@@ -1204,42 +1258,38 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   - Why: feels like a real game and matches the measured walking speed of the original (0.26 s per tile)
   - Alternatives considered: tick only when a key is pressed (turn based, does not feel like the original)
   - Status: provisional (needs team OK)
-
 - **Bomb fuse 9 ticks (about 2.25 s)**
   - Why: measured from the original game, a longer tick would have made walking twice as slow
   - Alternatives considered: keeping 4 ticks with a longer tick (slow motion and still only 4 steps to escape)
   - Status: provisional (needs team OK)
-
 - **Flames stay deadly for 4 ticks (about 1 s)**
   - Why: measured from the original game where flames kill while they burn
   - Alternatives considered: flames only visual after the first tick (confusing to walk through fire)
   - Status: provisional (needs team OK)
-
 - **Fuse and flames are settings with the old values as defaults**
   - Why: old tests stay untouched and humans and the agent play the same `GAME_RULES`
   - Alternatives considered: changing the constants (would break most existing tests)
   - Status: provisional (needs team OK)
-
 - **I approved updating the rule bot** (`agents/rule_bot.py` only, minimal lines)
   - Why: the bot had the old fuse built in and walked into burning flames, under the new rules it won only 3.5% and now wins 100% with no self kills
   - Alternatives considered: 
-  - Status: 
-
+  - Status:
 - **Retro look: pixel art and font drawn in code with the PICO-8 palette, dark grey floor**
   - Why: our own art with no image files or licenses, the grey floor keeps bombs visible (black hid them)
   - Alternatives considered: free art packs (not ours), black floor (bombs disappeared)
   - Status: provisional (needs team OK)
-
 - **Game name is a placeholder "BOMB ARENA"** in one constant in `ui/config.py`
   - Status: open, the team picks the real name
 
 ### ANY OBJECTIONS ON:
+
 * **Game timing:** the bomb now explodes after 9 ticks (about 2.25 s) and flames stay deadly for 4 ticks (about 1 s), measured from the original game. The agent will learn with these values through `GAME_RULES`
 * **Rule bot update:** I changed `agents/rule_bot.py` (only the needed lines) so it reads the timing from the game and avoids burning flames. Under the new timing it went from 3.5% wins to 100% and with the old timing it plays exactly as before
 * **UI and how the game plays:** `python -m ui` with three modes (Free World, Player vs Bots, Agent Spectator placeholder), an automatic tick every 250 ms (your last key is your move and no key means wait), smooth movement and fading flames
 * **How the game looks:** retro pixel art drawn in code with the PICO-8 colors, four original hooded characters (blue, red, green, orange), dark grey floor, black border on the closed gate, placeholder name "BOMB ARENA"
 
 ### AI-assisted parts
+
 * Claude Code wrote the UI, the timing changes, the bot update and all new tests
 * The Claude supervisor planned the specs, reviewed every plan, measured the original game's timing frame by frame from my video, and verified each patch (default rules identical to Jan's original engine on 20,000 games, the new flame rules checked over 1,200 full games)
 
@@ -1250,6 +1300,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Tests:** 104 passing (88 earlier tests unchanged + 16 new in `tests/test_bots.py`)
 
 ### What I did
+
 - Added the `agents/` package with a random bot and a rule-based bot
 - Added `agents/match.py` to play one seeded game between any four bots and record what happened
 - Added `agents/evaluate.py` to compare the bots over many seeded games
@@ -1257,6 +1308,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 - `game/environment.py` and all earlier tests are untouched
 
 ### How it works
+
 - Every bot has `reset(seed)` and `act(state, me)`: it reads `env.get_state()` and the ID it controls and returns one `Action`, so the same bot can sit in any seat (agent or NPC)
 - `RandomBot`: a uniformly random action out of all six every turn, seeded
 - `RuleBot` re-plans every turn in this order: survive, take the open gate (agent only), bomb if it hits a crate or an opponent and an escape exists, walk to the nearest such bomb spot, wait
@@ -1266,12 +1318,14 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 - Compare the bots: `python -m agents.evaluate` (add `--games 500` for more)
 
 ### Results (`python -m agents.evaluate --games 200`, seeds 0..199)
+
 - Agent seat vs 3 random NPCs: rule bot wins 100% (0 suicides, 8.6 crates per game); random bot wins 0%, loses 96.5%, draws 3.5%, and always dies by its own bomb
 - Mixed table (2 rule + 2 random, seats rotated): rule bots died 0%, random bots 87%
 - 4 rule bots against each other: nobody died in 40 games, all hit the 400 step limit
 - Rule bot alone (single player): clears all 18 crates and never dies (30 seeds, fixed and random maps)
 
 ### Decisions I made
+
 - **Bot interface**: `reset(seed)` + `act(state, me)` reading only `get_state()`
   - Why: the bots stay outside the engine and the Gym wrapper can swap any of them into any NPC seat
   - Alternatives considered: giving bots the env object (they could change the game by accident)
@@ -1284,28 +1338,29 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   - Why: without it the rule bot lost 1 of 60 games (seed 0): an NPC bombed the only exit of the corner it fled into. With it: 0 losses in 200 games
   - Alternatives considered: ignoring bombs not yet placed (simpler, 1.7% losses)
   - Status: provisional (needs team OK)
-- **The 400 step limit lives in `agents/match.py` only and is reported as `"timeout"`**
+- **The 400 step limit lives in** `agents/match.py` **only and is reported as** `"timeout"`
   - Why: evaluation needs games to end; the training episode limit is still the Gym wrapper's job (track C)
   - Alternatives considered: adding a limit to the engine (against the track A decision)
   - Status: provisional (needs team OK)
-- **Each bot's seed is `game_seed * 1000 + character_id`**
+- **Each bot's seed is** `game_seed * 1000 + character_id`
   - Why: every bot in every game gets a different but reproducible seed
   - Status: provisional (needs team OK)
 
 ### AI-assisted parts
+
 - Claude wrote the bots, the match and evaluation scripts and the tests, and found and fixed the corner-trap loss
 - I reviewed the code, ran the tests and the evaluation, and committed
 
 ### Open questions for the team
+
 - Rule bots never kill each other. If the agent later trains against rule bot NPCs it must kill all of them to open the gate, which may be close to impossible. Do we want a more aggressive variant, or a rule bot that takes a random action some percent of the time?
 - Rule bots get few kills against random bots because random bots usually kill themselves first
 - README.md still describes one player and does not mention `agents/`
 
 ### Next task for whoever picks this up
+
 - Track C (Gym wrapper): team call first on observation, rewards and step limit. The NPC controller can use these bots directly: `bot.act(state, npc_id)`
 - Track D can use `agents/evaluate.py` as the fixed evaluation against the random and rule bots
-
-
 
 ## 2026-10-30 Track A game rules (movement, gate, random crates, chains)
 
@@ -1313,17 +1368,20 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 **Commits:** `9e88720` `8ca580e` `5fb70a9` `2b0abef` (stages 1 to 4) `7f4c3d6` (merge PR #2) `2bae4dd` (cleanup) `694814c` (merge PR #3)
 **Tests:** 88 passing (17 original unchanged + 33 Task 1 of which 5 rewritten for the new rules + 38 new)
 
-### Repository cleanup 
+### Repository cleanup
+
 The repo is now organized into folders and nothing in the game or the tests behaves differently. The engine moved from `environment.py` to `game/environment.py` and the Pygame client from `play.py` to `game/play.py`, with an empty `game/__init__.py` so `game` works as a package. This file moved from `history.md` to `docs/history.md` and the checklist from `WORKFLOW.md` to `docs/WORKFLOW.md`, while `README.md` and `requirements.txt` stay in the root and all tests stay in `tests/`. Every move kept its git history, and `environment.py` and `history.md` are byte for byte the same as before. The only line changes are imports (`from environment import` became `from game.environment import`) and file paths in the tests, `play.py`, the README and the checklist, so Jan's 17 original tests check exactly what they checked before. I also added a `.gitignore` and stopped tracking the auto generated `__pycache__` files, so running the game or the tests no longer shows fake changes in git and the `PYTHONDONTWRITEBYTECODE` trick is not needed anymore. 
 **What changes for everyone:** start the game with `python -m game.play` from the repo folder (`python play.py` no longer works), import the engine in new code with `from game.environment import ...`, and keep `game/__init__.py` empty. New folders like `agents/` for bots and `rl/` for the Gym wrapper will be created by the tasks that need them.
 
 ### What I did
+
 * Settled the track A rules
 * Had Claude plan all 4 stages first and implement them one commit per stage
 * Claude and I verified every stage plus 20,000 single player games against the original engine and 1,500 full bot games against the new rules
 * Applied the patch and merged PR #2
 
 ### How it works
+
 * Characters pass through each other and can share a cell
 * A new bomb blocks movement from the next tick so anyone stepping in on the same tick still gets in
 * You can step off a bomb but never back on and each cell holds one bomb
@@ -1344,37 +1402,30 @@ The repo is now organized into folders and nothing in the game or the tests beha
   - Why: move order stops mattering, so frozen self-play copies behave the same from any slot
   - Alternatives considered: blocking each other (kept the order advantage and needed swap rules)
   - Status: provisional (needs team OK)
-
 - **A new bomb blocks from the next tick**: anyone stepping into its cell on the same tick still gets in
   - Why: nobody gets trapped by a bomb dropped on their target cell in the same tick
   - Alternatives considered: blocking immediately (unfair depending on who acts first); bombs never blocking (kills bomb trapping)
   - Status: provisional (needs team OK)
-
 - **Gate at (5,5) under the center crate**: hidden, then closed, then open once its crate is gone and all NPCs are dead
   - Why: the win needs both clearing the map and reaching a goal, like the original game
   - Alternatives considered: winning just by killing every NPC (too simple a goal)
   - Status: provisional (needs team OK)
-
 - **The closed gate is normal floor**: you can walk on it and bomb it, and it can't be destroyed
   - Why: simplest option and it doesn't block paths through the center
   - Alternatives considered: blocking like a wall until it opens
   - Status: provisional (needs team OK)
-
 - **Win, loss, draw**: win = alive on the open gate, draw = dying together with the last NPC, loss = any other death
   - Why: every agent death gets a clear result and any outcome freezes the game
   - Alternatives considered: counting a shared death as a loss (punishes the agent for finishing the job)
   - Status: provisional (needs team OK)
-
 - **Random crates keep 18 crates and clear corner zones**: one crate always sits on the gate
   - Why: same difficulty as the fixed map and every spawn always has an escape
   - Alternatives considered: a random crate count (makes results harder to compare)
   - Status: provisional (needs team OK)
-
 - **Chain reactions**: a blast that reaches a bomb sets it off in the same tick, credited to that bomb's owner
   - Why: matches the original game and keeps the event data factual for rewards later
   - Alternatives considered: blasts stopping at bombs (our 28.10 rule, now replaced)
   - Status: provisional (needs team OK)
-
 - **The step limit lives in the Gym wrapper**, not the engine
   - Why: training stages can use different limits without touching the game rules
   - Alternatives considered: a fixed limit in the engine
@@ -1383,11 +1434,13 @@ The repo is now organized into folders and nothing in the game or the tests beha
 **Replaces from 28.10:** characters block each other / no chain reactions / agent death ends the game (now any outcome freezes the game)
 
 ### AI-assisted parts
+
 * Claude Code wrote the engine changes and all new tests
 * The Claude supervisor reviewed the plan and every stage and ran the large game checks
 * I made the design calls with the team and applied and merged the code
 
 ### Open questions
+
 * `play.py` still shows only the single player game
 * `README.md` still describes one player
 * GitHub App access for the builder and `.gitignore` cleanup need the repo owner's OK
@@ -1405,6 +1458,7 @@ The repo is now organized into folders and nothing in the game or the tests beha
 **Tests:** 50 passing (17 original unchanged + 33 new)
 
 ### What I did
+
 * Added `WORKFLOW.md` for team handoffs
 * Added the multi-character rules
 * Extended the engine to one agent plus three NPCs without changing single-player behavior
@@ -1412,6 +1466,7 @@ The repo is now organized into folders and nothing in the game or the tests beha
 * Ran the tests locally and merged PR #1
 
 ### How it works
+
 * `BombermanEnv()` is the old single-player game
 * `BombermanEnv(with_npcs=True)` adds NPCs 1 2 3 at `(9,1)` `(1,9)` `(9,9)` and the agent stays at `(1,1)`
 * NPC actions are passed in: `env.step(Action.RIGHT, {1: Action.UP})` and missing NPCs wait
@@ -1422,6 +1477,7 @@ The repo is now organized into folders and nothing in the game or the tests beha
 * Set `PYTHONDONTWRITEBYTECODE=1` before running tests or git shows fake `.pyc` changes
 
 ### Decisions I made (provisional until the whole team agrees)
+
 * **One bomb per character** to keep it simple (more bombs later)
 * **Characters block each other and touching does no damage** because our NPCs are bombers not monsters
 * **Agent acts first then NPCs in order** because it is simple and deterministic (simultaneous moves need extra collision rules)
@@ -1433,21 +1489,25 @@ The repo is now organized into folders and nothing in the game or the tests beha
 * **Events keep every bomb owner** so we decide reward credit later instead of now
 
 ### AI-assisted parts
+
 * Claude Code wrote the engine changes and the 33 new tests
 * I reviewed the plan and the code and compared with Claude 20,000 random games against the old engine
 * I made the design calls and applied and merged the code
 
 ### Open questions
+
 * Teammates needs to confirm the rules above
 * Still open: episode length, draws, random crates, exit door, buffs
 * `README.md` still says one player and `play.py` does not draw NPCs
 * Housekeeping: committed `__pycache__` and no `.gitignore`
 
 ### Next task
+
 * If we agree on M1 below: claim one track in the chat
 * If not: build the scripted NPC bots in a separate module
 
 ### Proposed milestone M1: full game + first learning agent (target 15.11)
+
 * **A Rules:** win loss draw, episode limit, seeded random crates, chain reactions (buffs and exit door move to M2)
 * **B NPC bots:** random bot and a rule bot that bombs crates and escapes with BFS
 * **C RL setup:** Gym wrapper, shared evaluation script with fixed seeds, logging
@@ -1476,6 +1536,7 @@ The class keeps data on the following:
 6. Number of steps
 
 At every turn the player can take an action:
+
 1. Move (U,D,L,R)
 2. Plant Bomb
 3. Wait
