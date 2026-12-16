@@ -9,6 +9,9 @@ of random seeds.
 ``--agent2 <run folder>`` (Task 30) loads a second agent: the spectator then
 shows both agents playing the same game side by side (``CompareScreen``),
 for example ``--agent <PPO run> --agent2 <DQN run>``. The window is wider.
+``--eval-game K`` (Task 30) starts at the report's evaluation game K
+(0-199, seed 1,000,000 + K, the ``seed`` column of ``games.csv``), then
+plays K+1, K+2, ...; the same as ``--seed 1000000+K``.
 ``--scale N`` sets how many window pixels one logical pixel takes (default
 ``SCALE``), for screens where the default window is too big.
 
@@ -23,7 +26,8 @@ import random
 
 import pygame
 
-from ui.config import CANVAS_SIZE, COMPARE_CANVAS_SIZE, FPS, GAME_NAME, SCALE, SEED_COUNT
+from ui.config import (CANVAS_SIZE, COMPARE_CANVAS_SIZE, EVAL_FIRST_SEED, EVAL_GAMES, FPS,
+                       GAME_NAME, SCALE, SEED_COUNT)
 from ui.screens import StartScreen
 from ui.sprites import Sprites
 
@@ -126,6 +130,9 @@ def parse_args(argv: list | None = None) -> argparse.Namespace:
                              "same game side by side (needs --agent)")
     parser.add_argument("--seed", type=int, default=None,
                         help="spectator: play this game seed first, then the next ones")
+    parser.add_argument("--eval-game", type=int, default=None,
+                        help=f"spectator: start at the report's evaluation game K (0 to "
+                             f"{EVAL_GAMES - 1}, seed {EVAL_FIRST_SEED:,} + K), then the next ones")
     parser.add_argument("--scale", type=int, default=SCALE,
                         help=f"window pixels per logical pixel, 1 to 6 (default {SCALE})")
     args = parser.parse_args(argv)
@@ -135,6 +142,12 @@ def parse_args(argv: list | None = None) -> argparse.Namespace:
         parser.error("--agent2 needs --agent")
     if not 1 <= args.scale <= 6:
         parser.error("--scale must be 1 to 6")
+    if args.eval_game is not None:
+        if args.seed is not None:
+            parser.error("give --seed or --eval-game, not both")
+        if not 0 <= args.eval_game < EVAL_GAMES:
+            parser.error(f"--eval-game must be 0 to {EVAL_GAMES - 1}")
+        args.seed = EVAL_FIRST_SEED + args.eval_game
     return args
 
 

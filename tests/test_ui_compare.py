@@ -289,5 +289,52 @@ class TestWindowAndArguments(unittest.TestCase):
             App(pygame.Surface((1, 1)), agent2=object())
 
 
+class TestEvalGames(unittest.TestCase):
+    """``--eval-game K`` (Task 30, stage 3): the report's evaluation games on screen."""
+
+    @unittest.skipIf(gymnasium is None, NO_GYM)
+    def test_constants_match_the_eval_protocol(self):
+        from rl.eval_protocol import DEFAULT_GAMES
+        from rl.seeds import EVAL_SEEDS, eval_seeds
+        from ui.config import EVAL_FIRST_SEED, EVAL_GAMES
+        self.assertEqual((EVAL_FIRST_SEED, EVAL_GAMES), (EVAL_SEEDS.start, DEFAULT_GAMES))
+        self.assertEqual(eval_seeds(DEFAULT_GAMES),
+                         range(EVAL_FIRST_SEED, EVAL_FIRST_SEED + EVAL_GAMES))
+
+    def test_eval_game_index(self):
+        from ui.config import eval_game
+        self.assertEqual([eval_game(s) for s in (999_999, 1_000_000, 1_000_199, 1_000_200, 5)],
+                         [None, 0, 199, None, None])
+
+    @unittest.skipIf(pygame is None, NO_PYGAME)
+    def test_argument(self):
+        from ui.app import parse_args
+        self.assertEqual(parse_args(["--eval-game", "17"]).seed, 1_000_017)
+        self.assertEqual(parse_args(["--eval-game", "0"]).seed, 1_000_000)
+        for bad in (["--eval-game", "200"], ["--eval-game", "-1"],
+                    ["--eval-game", "3", "--seed", "4"]):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                parse_args(bad)
+
+
+class TestEvalGameTexts(CompareScreenCase):
+    def test_compare_footer_names_the_eval_game(self):
+        screen = self.short_game(seed=1_000_017)
+        self.assertIn("SEED 1000017 (EVAL GAME 17)", screen.footer_text())
+        self.assertNotIn("EVAL", self.short_game(seed=17).footer_text())
+
+    def test_spectator_status_line_names_the_eval_game_and_fits(self):
+        from ui.config import ARENA_W
+        from ui.font import text_width
+        from ui.screens import SpectatorScreen
+        session = SpectatorSession(stub_agent(Waiter()), "random", 1_000_199, max_steps=3)
+        screen = SpectatorScreen(self.app, session)
+        screen.set_speed(4)
+        for _ in range(99):
+            screen.score.record("timeout")
+        self.assertEqual(screen.status_text(), "W 0 L 0 D 0 T 99  EVAL GAME 199  4X")
+        self.assertLessEqual(text_width(screen.status_text()) + 6, ARENA_W)
+
+
 if __name__ == "__main__":
     unittest.main()

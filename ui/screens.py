@@ -26,6 +26,7 @@ from ui.config import (
     GAME_NAME,
     GO_MS,
     READY_MS,
+    eval_game,
     TILE,
     TICK_MS,
 )
@@ -451,8 +452,17 @@ class SpectatorScreen(GameScreen):
                         self.result_menu, *center)
 
     def status_text(self) -> str:
-        """The line over the top wall: the score of this sitting and the speed."""
-        return f"{self.score.text()}  {self.speed}X"
+        """The line over the top wall: the score of this sitting and the speed.
+
+        On one of the report's evaluation games (Task 30) the score is
+        shortened to W/L/D/T to make room for the game's number.
+        """
+        index = eval_game(self.session.seed)
+        if index is None:
+            return f"{self.score.text()}  {self.speed}X"
+        c = self.score.counts
+        return (f"W {c['win']} L {c['loss']} D {c['draw']} T {c['timeout']}  "
+                f"EVAL GAME {index}  {self.speed}X")
 
     def draw_status(self, canvas) -> None:
         text = self.status_text()
@@ -675,8 +685,11 @@ class CompareScreen(Screen):
         return f"TICK {state['steps']}  BOTS LEFT {bots}" + ("  AGENT DEAD" if agent_dead else "")
 
     def footer_text(self) -> str:
-        return (f"SEED {self.session.seed}   {opponents_text(self.session.opponents)}   "
-                f"{self.speed}X")
+        """Seed (and which report evaluation game it is), opponents and speed."""
+        seed = self.session.seed
+        index = eval_game(seed)
+        game = f"SEED {seed}" if index is None else f"SEED {seed} (EVAL GAME {index})"
+        return f"{game}   {opponents_text(self.session.opponents)}   {self.speed}X"
 
     def draw(self, canvas) -> None:
         canvas.fill(pal.rgb(pal.BLACK))
