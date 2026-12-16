@@ -103,6 +103,8 @@ A destroyed crate may drop a buff (never the gate's crate): **range** (+1 blast 
 
 ## Training and evaluation (`rl/`)
 
+To rebuild the final PPO results (both arms, every plan file, the evaluations and the numbers to expect), see [docs/REPRODUCE.md](docs/REPRODUCE.md).
+
 Install the RL packages (CPU-only torch first, then the rest):
 
 ```text

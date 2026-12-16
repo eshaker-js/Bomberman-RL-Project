@@ -1,0 +1,150 @@
+{
+  "_about": "Final run (Task 25, 9.12), phase 3 of 4, seeds 56789: t20 harder 8M, exactly the harder variant of t20_harder_table_seeds01, from each seed's t19 trap_mixed model. __PREV__ is replaced by the launch line with the newest plan folder of the previous phase (same seeds). Run with: python -m rl.run_ppo_seeds <this file>",
+  "name": "final_t20_seeds56789",
+  "seeds": [
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "parallel": 1,
+  "start_from": {
+    "plan_dir": "runs/20261212-172214-366680_ppo-plan_seed5",
+    "variant": "trap_mixed",
+    "file": "model"
+  },
+  "config": {
+    "total_timesteps": 7995392,
+    "eval_every": 500000,
+    "eval_games": 50,
+    "checkpoint_every": 250000,
+    "checkpoint_keep_every": 1000000,
+    "device": "cuda",
+    "vec_env": "subproc",
+    "torch_threads": 4,
+    "high_priority": true,
+    "env_seed_offset": 200000,
+    "ent_coef": 0.05,
+    "n_epochs": 4,
+    "batch_size": 512,
+    "learning_rate": 0.0001,
+    "opponents": "noisy25",
+    "eval_opponents": "noisy10",
+    "env": {
+      "danger_obs": true,
+      "action_mask": "off",
+      "reward": {
+        "wait": -0.002,
+        "bomb_survived": 0.3,
+        "crate": 0.2,
+        "loss": -3.0,
+        "draw": -3.0
+      }
+    }
+  },
+  "variants": {
+    "harder": {
+      "init_model_convert": false,
+      "opponents": "noisy10",
+      "eval_opponents": "rule",
+      "env": {
+        "action_mask": "cautious",
+        "trap_bomb": true,
+        "reward": {
+          "kill": 3.0,
+          "win": 3.0,
+          "per_step": -0.003,
+          "timeout": -1.0,
+          "bomb_threat": 0.0
+        }
+      },
+      "stages": [
+        {
+          "opponents": "noisy10",
+          "timesteps": 499712
+        },
+        {
+          "opponents": [
+            "rule",
+            "rule",
+            "noisy10"
+          ],
+          "timesteps": 499712
+        },
+        {
+          "opponents": "noisy10",
+          "timesteps": 499712
+        },
+        {
+          "opponents": [
+            "rule",
+            "rule",
+            "noisy10"
+          ],
+          "timesteps": 499712
+        },
+        {
+          "opponents": "noisy10",
+          "timesteps": 499712
+        },
+        {
+          "opponents": [
+            "rule",
+            "rule",
+            "noisy10"
+          ],
+          "timesteps": 499712
+        },
+        {
+          "opponents": "noisy10",
+          "timesteps": 499712
+        },
+        {
+          "opponents": [
+            "rule",
+            "rule",
+            "noisy10"
+          ],
+          "timesteps": 499712
+        },
+        {
+          "opponents": "noisy10",
+          "timesteps": 499712
+        },
+        {
+          "opponents": "rule",
+          "timesteps": 499712
+        },
+        {
+          "opponents": "noisy10",
+          "timesteps": 499712
+        },
+        {
+          "opponents": "rule",
+          "timesteps": 499712
+        },
+        {
+          "opponents": "noisy10",
+          "timesteps": 499712
+        },
+        {
+          "opponents": "rule",
+          "timesteps": 499712
+        },
+        {
+          "opponents": "noisy10",
+          "timesteps": 499712
+        },
+        {
+          "opponents": "rule",
+          "timesteps": 499712
+        }
+      ]
+    }
+  },
+  "evaluation": {
+    "games": 200,
+    "stochastic": false
+  }
+}

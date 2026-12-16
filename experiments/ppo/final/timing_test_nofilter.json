@@ -1,0 +1,57 @@
+{
+  "_about": "Timing test (Task 25, 9.12): no-filter config of the final arm's later phases (danger map, plain PPO, t19 rewards), from scratch, seed 0, 2 stages of 245,760 steps: noisy10 then 3 rule bots. Only steps/s matters (progress.csv); the model is thrown away. Run with: python -m rl.run_ppo_seeds <this file>",
+  "name": "timing_test_nofilter",
+  "seeds": [
+    0
+  ],
+  "parallel": 1,
+  "config": {
+    "total_timesteps": 491520,
+    "eval_every": 10000000,
+    "eval_games": 50,
+    "checkpoint_every": 10000000,
+    "checkpoint_keep_every": 1000000,
+    "device": "cuda",
+    "vec_env": "subproc",
+    "torch_threads": 4,
+    "high_priority": true,
+    "ent_coef": 0.05,
+    "n_epochs": 4,
+    "batch_size": 512,
+    "learning_rate": 0.0001,
+    "opponents": "noisy10",
+    "eval_opponents": "rule",
+    "env": {
+      "danger_obs": true,
+      "reward": {
+        "wait": -0.002,
+        "bomb_survived": 0.3,
+        "crate": 0.2,
+        "loss": -3.0,
+        "draw": -3.0,
+        "kill": 3.0,
+        "win": 3.0,
+        "per_step": -0.003,
+        "timeout": -1.0,
+        "bomb_threat": 0.0
+      }
+    },
+    "stages": [
+      {
+        "opponents": "noisy10",
+        "timesteps": 245760
+      },
+      {
+        "opponents": "rule",
+        "timesteps": 245760
+      }
+    ]
+  },
+  "variants": {
+    "nofilter": {}
+  },
+  "evaluation": {
+    "games": 20,
+    "stochastic": false
+  }
+}

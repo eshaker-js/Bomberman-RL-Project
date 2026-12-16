@@ -1,0 +1,38 @@
+{
+  "_about": "Task 13 ablation, from scratch (the danger map changes the input shape, so no old checkpoint fits). danger_filter: danger map + cautious safety filter (MaskablePPO). danger_only: danger map, no filter (PPO). Everything else is the same in both: death3 rewards (loss and draw -3, bomb_survived 0.3, crate 0.2, wait -0.002), ent_coef 0.05, smaller PPO updates (n_epochs 4, batch_size 512, learning_rate 1e-4; brainstorm fix 4), curriculum idle 2M, noisy25 2M, noisy10 3M, no rule stage (decision 27.11 11:40). Seeds 0 and 1. Each run is evaluated with the settings it trained with. Run with: python -m rl.run_ppo_seeds <this file>",
+  "name": "t13_ablation_7M",
+  "seeds": [0, 1],
+  "parallel": 1,
+  "config": {
+    "total_timesteps": 6995968,
+    "eval_every": 500000,
+    "eval_games": 50,
+    "checkpoint_every": 250000,
+    "checkpoint_keep_every": 1000000,
+    "device": "cuda",
+    "vec_env": "subproc",
+    "torch_threads": 4,
+    "high_priority": true,
+    "ent_coef": 0.05,
+    "n_epochs": 4,
+    "batch_size": 512,
+    "learning_rate": 0.0001,
+    "opponents": "idle",
+    "eval_opponents": "noisy25",
+    "env": {
+      "danger_obs": true,
+      "reward": {"wait": -0.002, "bomb_survived": 0.3, "crate": 0.2, "loss": -3.0, "draw": -3.0}
+    },
+    "stages": [
+      {"opponents": "idle", "timesteps": 1998848},
+      {"opponents": "noisy25", "timesteps": 1998848},
+      {"opponents": "noisy10", "timesteps": 2998272}
+    ],
+    "_filled": "27.11: 6,995,968 steps per seed (3,416 rollouts of 2,048): idle 976 rollouts, noisy25 976, noisy10 1,464."
+  },
+  "variants": {
+    "danger_filter": {"env": {"action_mask": "cautious"}},
+    "danger_only": {}
+  },
+  "evaluation": {"games": 200, "stochastic": false}
+}
