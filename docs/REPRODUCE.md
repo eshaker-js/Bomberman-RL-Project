@@ -8,6 +8,8 @@ This guide rebuilds the project's final PPO results from scratch:
 
 All plan files are in `experiments/ppo/final/`. Nothing here needs a code change.
 
+To use the trained models without retraining, download them instead: [MODELS.md](MODELS.md). Figures of these results: [figures/](figures/).
+
 ## 1. Code and versions
 
 Use commit **`725fa74`** for an exact rerun: every final-run training and every evaluation in this guide ran on it, with a clean tree (`meta.json` of each run records the commit and a dirty flag). Seeds 0 to 4 got their first phase on `524a0aa` and seeds 0 and 1 their later phases on `df6607f`; the code paths those configs use are the same as on `725fa74` (a tiny phase-1 training on `524a0aa` and on the main of 9.12 gave identical weights and identical eval games). Later commits added DQN and touched `rl/config.py`, `rl/curriculum.py` and `rl/eval_protocol.py`; `tests/test_final_plans.py` checks that the plans still load and keep the same configs on the current code, but only `725fa74` is the code that actually ran.

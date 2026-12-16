@@ -105,6 +105,8 @@ A destroyed crate may drop a buff (never the gate's crate): **range** (+1 blast 
 
 To rebuild the final PPO results (both arms, every plan file, the evaluations and the numbers to expect), see [docs/REPRODUCE.md](docs/REPRODUCE.md).
 
+The trained final models (both arms, 10 seeds each) are on the GitHub release `ppo-final-v1`: download and run commands in [docs/MODELS.md](docs/MODELS.md). Figures of the final run are in [docs/figures/](docs/figures/) (`python -m rl.plot_ppo_final plot` redraws them).
+
 Install the RL packages (CPU-only torch first, then the rest):
 
 ```text
