@@ -231,6 +231,60 @@ class SpectatorSession:
         return f"BOT {character_id} {self.names[character_id].upper()}"
 
 
+class CompareSession:
+    """Two agents on the same game (Task 30): same seed, same opponents, same bots.
+
+    Each side is an ordinary ``SpectatorSession``, so each side is exactly
+    the game the evaluator plays for that agent on ``seed``. Both start from
+    the same map, crates and bot seeds; they stay identical until the agents
+    act differently. ``advance`` moves every side that is still running by
+    one tick, so the two games share one clock. The compare game is over
+    when both sides are.
+    """
+
+    mode = MODE_SPECTATOR
+
+    def __init__(self, agents, opponents, seed: int, max_steps: int | None = None) -> None:
+        if len(agents) != 2:
+            raise ValueError(f"a compare game needs exactly 2 agents, got {len(agents)}")
+        self.opponents = opponents
+        self.sides = [SpectatorSession(agent, opponents, seed, max_steps) for agent in agents]
+
+    @property
+    def seed(self) -> int:
+        return self.sides[0].seed
+
+    @property
+    def agents(self) -> list:
+        return [side.agent for side in self.sides]
+
+    @property
+    def over(self) -> bool:
+        return all(side.over for side in self.sides)
+
+    @property
+    def results(self) -> list:
+        """Each side's ``result`` (``None`` while that side runs)."""
+        return [side.result for side in self.sides]
+
+    def restart(self) -> None:
+        """Both games again from the start, on the same seed."""
+        for side in self.sides:
+            side.restart()
+
+    def new_game(self, seed: int) -> None:
+        for side in self.sides:
+            side.new_game(seed)
+
+    def advance(self) -> list:
+        """One tick on every side that is still running; return which sides moved."""
+        moved = []
+        for side in self.sides:
+            moved.append(not side.over)
+            side.advance()
+        return moved
+
+
 class Score:
     """Results of the games watched in one sitting, for the panel.
 

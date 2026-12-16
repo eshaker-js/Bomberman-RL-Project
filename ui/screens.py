@@ -14,7 +14,15 @@ from ui.config import (
     ARENA_X,
     ARENA_Y,
     CANVAS_H,
+    CANVAS_SIZE,
     CANVAS_W,
+    COMPARE_ARENA_X,
+    COMPARE_ARENA_Y,
+    COMPARE_CANVAS_SIZE,
+    COMPARE_CANVAS_W,
+    COMPARE_FOOTER_Y,
+    COMPARE_HEADER_Y,
+    COMPARE_INFO_Y,
     GAME_NAME,
     GO_MS,
     READY_MS,
@@ -36,7 +44,7 @@ from ui.render import (
 )
 from ui.scene import initial_facings, scene, update_facings
 from ui.session import MODE_BOTS, MODE_FREE, GameSession
-from ui.spectator import Score, SpectatorSession
+from ui.spectator import CompareSession, Score, SpectatorSession
 
 CONFIRM_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER)
 
@@ -314,7 +322,12 @@ class SpectatorOpponentScreen(Screen):
             self.app.switch(StartScreen(self.app))
         elif menu_key(self.menu, event.key):
             opponents, _ = SPECTATOR_CHOICES[self.menu.selected]
-            session = SpectatorSession(self.app.agent, opponents, self.app.spectator_seed())
+            seed = self.app.spectator_seed()
+            if getattr(self.app, "agent2", None) is not None:  # Task 30: two agents loaded
+                session = CompareSession([self.app.agent, self.app.agent2], opponents, seed)
+                self.app.switch(CompareScreen(self.app, session))
+                return
+            session = SpectatorSession(self.app.agent, opponents, seed)
             self.app.switch(SpectatorScreen(self.app, session))
 
     def draw(self, canvas) -> None:
@@ -450,37 +463,251 @@ class SpectatorScreen(GameScreen):
 
     def overlay_text(self, overlay) -> str:
         """The line over the bottom wall: the agent's last move and what it may do with a bomb."""
-        last = f"LAST MOVE {overlay.last}" if overlay.last else "LAST MOVE -"
-        if overlay.blocked is None:
-            bomb = "BOMB SAFE" if overlay.bomb_escape else "BOMB UNSAFE"
-            return f"{last}   {bomb}   NO FILTER"
-        if overlay.forced_bomb:
-            return f"{last}   TRAP: BOMB FORCED"
-        return f"{last}   {'BOMB BLOCKED' if 'BOMB' in overlay.blocked else 'BOMB OK'}"
+        return overlay_text(overlay)
 
     def draw_overlay(self, canvas) -> None:
         """Danger map tint, a white X on every cell the filter keeps the agent from, and a text line."""
-        overlay = self.session.overlay()
-        tint = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
-        low, high = DANGER_ALPHA
-        for (x, y), level in overlay.danger.items():
-            color = pal.RED if level >= 1.0 else pal.ORANGE
-            tint.fill((*pal.rgb(color), round(low + (high - low) * level)))
-            canvas.blit(tint, (ARENA_X + x * TILE, ARENA_Y + y * TILE))
-        if overlay.agent is not None and overlay.blocked:
-            white = pal.rgb(pal.WHITE)
-            for name in overlay.blocked:
-                if name not in BLOCKED_DELTA:
-                    continue
-                dx, dy = BLOCKED_DELTA[name]
-                left = ARENA_X + (overlay.agent[0] + dx) * TILE + 3
-                top = ARENA_Y + (overlay.agent[1] + dy) * TILE + 3
-                size = TILE - 7
-                pygame.draw.line(canvas, white, (left, top), (left + size, top + size), 2)
-                pygame.draw.line(canvas, white, (left, top + size), (left + size, top), 2)
-        text = self.overlay_text(overlay)
-        width = text_width(text) + 6
-        x = ARENA_X + (ARENA_W - width) // 2
-        y = ARENA_Y + ARENA_H - 13
-        frame_rect(canvas, (x, y, width, 10), pal.BLACK, pal.DARK_GREY)
-        draw_text(canvas, text, x + 3, y + 2, pal.WHITE)
+        draw_agent_overlay(canvas, self.session)
+
+
+def overlay_text(overlay) -> str:
+    """The line over the bottom wall: the agent's last move and what it may do with a bomb."""
+    last = f"LAST MOVE {overlay.last}" if overlay.last else "LAST MOVE -"
+    if overlay.blocked is None:
+        bomb = "BOMB SAFE" if overlay.bomb_escape else "BOMB UNSAFE"
+        return f"{last}   {bomb}   NO FILTER"
+    if overlay.forced_bomb:
+        return f"{last}   TRAP: BOMB FORCED"
+    return f"{last}   {'BOMB BLOCKED' if 'BOMB' in overlay.blocked else 'BOMB OK'}"
+
+
+def draw_agent_overlay(canvas, session: SpectatorSession) -> None:
+    """The D-key overlay of ``session`` on an arena drawn at ``ARENA_X``, ``ARENA_Y``.
+
+    Danger map tint, a white X on every cell the filter keeps the agent
+    from, and a text line over the bottom wall (``SpectatorSession.overlay``).
+    """
+    overlay = session.overlay()
+    tint = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
+    low, high = DANGER_ALPHA
+    for (x, y), level in overlay.danger.items():
+        color = pal.RED if level >= 1.0 else pal.ORANGE
+        tint.fill((*pal.rgb(color), round(low + (high - low) * level)))
+        canvas.blit(tint, (ARENA_X + x * TILE, ARENA_Y + y * TILE))
+    if overlay.agent is not None and overlay.blocked:
+        white = pal.rgb(pal.WHITE)
+        for name in overlay.blocked:
+            if name not in BLOCKED_DELTA:
+                continue
+            dx, dy = BLOCKED_DELTA[name]
+            left = ARENA_X + (overlay.agent[0] + dx) * TILE + 3
+            top = ARENA_Y + (overlay.agent[1] + dy) * TILE + 3
+            size = TILE - 7
+            pygame.draw.line(canvas, white, (left, top), (left + size, top + size), 2)
+            pygame.draw.line(canvas, white, (left, top + size), (left + size, top), 2)
+    text = overlay_text(overlay)
+    width = text_width(text) + 6
+    x = ARENA_X + (ARENA_W - width) // 2
+    y = ARENA_Y + ARENA_H - 13
+    frame_rect(canvas, (x, y, width, 10), pal.BLACK, pal.DARK_GREY)
+    draw_text(canvas, text, x + 3, y + 2, pal.WHITE)
+
+
+def opponents_text(opponents) -> str:
+    """``"3 RULE BOTS"`` or, for a table, its menu description."""
+    for choice, description in SPECTATOR_CHOICES.values():
+        if choice == opponents:
+            return description
+    return f"3 {str(opponents).upper()} BOTS"
+
+
+class CompareScreen(Screen):
+    """Two agents play the same game side by side (Task 30).
+
+    Both arenas run on one clock: every tick each side that is still
+    playing advances once (``CompareSession.advance``), so the two games
+    can be compared move for move. A side that has ended keeps showing its
+    last state and its result. When both have ended the result dialog
+    offers the next game, a replay of this one and the menu, and each
+    side's score of this sitting counts the game once.
+
+    Keys as in the Agent Spectator: 1, 2, 4 speed, N next game, R replay,
+    D the danger map and filter on both arenas, Esc pause. The screen draws
+    onto its own wider canvas (``canvas``, ``COMPARE_CANVAS_SIZE``); each
+    arena is drawn by the ordinary scene code on a spectator-sized board
+    and copied into place.
+    """
+
+    def __init__(self, app, session: CompareSession) -> None:
+        super().__init__(app)
+        self.session = session
+        self.clock = TickClock()
+        self.scores = [Score() for _ in session.sides]
+        self.speed = 1
+        self.show_danger = False
+        self.canvas = pygame.Surface(COMPARE_CANVAS_SIZE)
+        self.board = pygame.Surface(CANVAS_SIZE)
+        self.start()
+
+    def start(self) -> None:
+        """(Re)start the countdown and the clock for the session's current games."""
+        self.ready_ms = READY_MS
+        self.clock.reset()
+        self.facings = [initial_facings(side.cur) for side in self.session.sides]
+        self.done = [False] * len(self.session.sides)  # side over and its last tick drawn
+        self.finished = False
+        self.counted = False
+        self.pause_menu: Menu | None = None
+        self.result_menu = Menu([NEXT_GAME, PAUSE_RESTART, PAUSE_MENU])
+        self.set_speed(self.speed)
+
+    @property
+    def paused(self) -> bool:
+        return self.pause_menu is not None
+
+    def set_speed(self, speed: int) -> None:
+        self.speed = speed
+        self.clock.tick_ms = TICK_MS // speed
+
+    def restart(self) -> None:
+        """Both games again from the start; the replay is not counted again."""
+        counted = self.counted
+        self.session.restart()
+        self.start()
+        self.counted = counted
+
+    def next_game(self) -> None:
+        self.session.new_game(self.app.spectator_seed(self.session.seed))
+        self.start()
+
+    def back_to_menu(self) -> None:
+        self.app.switch(StartScreen(self.app))
+
+    def handle(self, event) -> None:
+        if event.type != pygame.KEYDOWN:
+            return
+        key = event.key
+        if key == pygame.K_d:
+            self.show_danger = not self.show_danger
+        elif key in SPEED_KEYS and not self.paused:
+            self.set_speed(SPEED_KEYS[key])
+        elif self.finished:
+            self._handle_result_key(key)
+        elif self.paused:
+            self._handle_pause_key(key)
+        elif key == pygame.K_ESCAPE:
+            self.pause_menu = Menu([PAUSE_RESUME, PAUSE_RESTART, NEXT_GAME, PAUSE_MENU])
+        elif key == pygame.K_n:
+            self.next_game()
+        elif key == pygame.K_r:
+            self.restart()
+
+    def _handle_pause_key(self, key: int) -> None:
+        if key == pygame.K_ESCAPE:
+            self.pause_menu = None
+        elif menu_key(self.pause_menu, key):
+            choice = self.pause_menu.selected
+            self.pause_menu = None
+            if choice == PAUSE_RESTART:
+                self.restart()
+            elif choice == NEXT_GAME:
+                self.next_game()
+            elif choice == PAUSE_MENU:
+                self.back_to_menu()
+
+    def _handle_result_key(self, key: int) -> None:
+        if key == pygame.K_ESCAPE:
+            self.back_to_menu()
+        elif key == pygame.K_n:
+            self.next_game()
+        elif key == pygame.K_r:
+            self.restart()
+        elif menu_key(self.result_menu, key):
+            choice = self.result_menu.selected
+            if choice == NEXT_GAME:
+                self.next_game()
+            elif choice == PAUSE_RESTART:
+                self.restart()
+            else:
+                self.back_to_menu()
+
+    def update(self, dt_ms: float) -> None:
+        if self.paused:
+            return
+        if self.ready_ms > 0:
+            self.ready_ms -= dt_ms
+            return
+        if self.finished:
+            return
+        if not self.clock.update(dt_ms):
+            return
+        # A side that ended on the previous tick has now shown that tick's
+        # animation in full: from here on it is drawn still (``done``).
+        for index, side in enumerate(self.session.sides):
+            if side.over:
+                self.done[index] = True
+            else:
+                prev = side.cur
+                cur = side.advance()
+                self.facings[index] = update_facings(self.facings[index], prev, cur)
+        if all(self.done):
+            self.clock.finish()
+            self.finished = True
+            if not self.counted:
+                for score, result in zip(self.scores, self.session.results):
+                    score.record(result)
+                self.counted = True
+
+    def side_name(self, index: int) -> str:
+        """``"PPO"`` / ``"DQN"``, or ``"AGENT 1"`` / ``"AGENT 2"`` when the algorithm is unknown."""
+        return self.session.sides[index].agent.short_name or f"AGENT {index + 1}"
+
+    def score_text(self, index: int) -> str:
+        """Compact score of one side, for example ``"W 7 L 1 D 0 T 2"``."""
+        c = self.scores[index].counts
+        return f"W {c['win']} L {c['loss']} D {c['draw']} T {c['timeout']}"
+
+    def info_text(self, index: int) -> str:
+        """The line under an arena: tick, bots still alive, and whether the agent died."""
+        state = self.session.sides[index].cur
+        bots = sum(1 for c in state["characters"] if c["id"] != 0 and not c["dead"])
+        agent_dead = state["characters"][0]["dead"]
+        return f"TICK {state['steps']}  BOTS LEFT {bots}" + ("  AGENT DEAD" if agent_dead else "")
+
+    def footer_text(self) -> str:
+        return (f"SEED {self.session.seed}   {opponents_text(self.session.opponents)}   "
+                f"{self.speed}X")
+
+    def draw(self, canvas) -> None:
+        canvas.fill(pal.rgb(pal.BLACK))
+        sprites = self.app.sprites
+        for index, side in enumerate(self.session.sides):
+            board = self.board
+            board.fill(pal.rgb(pal.BLACK))
+            t = 1.0 if self.done[index] else self.clock.progress
+            draw_scene(board, sprites, scene(side.prev, side.cur, t, self.facings[index]))
+            if self.show_danger:
+                draw_agent_overlay(board, side)
+            ox = COMPARE_ARENA_X[index]
+            canvas.blit(board, (ox - 2, COMPARE_ARENA_Y - 2),
+                        (ARENA_X - 2, ARENA_Y - 2, ARENA_W + 4, ARENA_H + 4))
+            draw_text(canvas, self.side_name(index), ox, COMPARE_HEADER_Y, pal.YELLOW, scale=2)
+            score = self.score_text(index)
+            draw_text(canvas, score, ox + ARENA_W - text_width(score), COMPARE_HEADER_Y + 3,
+                      pal.WHITE)
+            draw_text(canvas, self.info_text(index), ox, COMPARE_INFO_Y, pal.LIGHT_GREY)
+            result = side.result
+            if result is not None and self.done[index] and not self.paused:
+                draw_box(canvas, [(OUTCOME_TEXT[result], OUTCOME_COLOR[result], 2)],
+                         ox + ARENA_W // 2, COMPARE_ARENA_Y + ARENA_H // 2)
+        draw_text_centered(canvas, self.footer_text(), COMPARE_CANVAS_W // 2, COMPARE_FOOTER_Y,
+                           pal.DARK_GREY)
+        center = (COMPARE_CANVAS_W // 2, COMPARE_ARENA_Y + ARENA_H // 2)
+        if self.ready_ms > 0 and not self.paused:
+            text = "GO!" if self.ready_ms <= GO_MS else "READY..."
+            color = pal.GREEN if self.ready_ms <= GO_MS else pal.YELLOW
+            draw_box(canvas, [(text, color, 2)], *center)
+        if self.paused:
+            draw_dialog(canvas, "PAUSED", pal.WHITE, self.pause_menu, *center)
+        elif self.finished:
+            draw_dialog(canvas, "GAME OVER", pal.WHITE, self.result_menu, *center)
