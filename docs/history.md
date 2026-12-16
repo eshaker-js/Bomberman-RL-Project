@@ -2,11 +2,11 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
-## 2026-12-16 Stage 2 of the project: the final 10-seed PPO run, the no-filter arm, PPO vs DQN, and closing PPO
+## 2026-12-16 Stage 2 of the project: the final 10-seed PPO run, the no-filter arm, PPO vs DQN, the final models and figures, and closing PPO
 
 **Author:** Basel Swaid  
-**Commits:** `4d8e4f6` `273a455` (Task 32, EXPERIMENTS.md rows) `c01472c` `105ccfe` (Task 33, final plan files and REPRODUCE.md) `416c09a` (merge PR #21), and the 4 stage commits of Task 30 (DQN in the spectator). All training and evals in this entry ran on `725fa74`  
-**Tests:** 922 run, all OK on my laptop (887 on main after PR #21 + 35 new in Task 30), 62 skipped
+**Commits:** `4d8e4f6` `273a455` (Task 32, EXPERIMENTS.md rows) `c01472c` `105ccfe` (Task 33, final plan files and REPRODUCE.md) `416c09a` (merge PR #21), `eeaa4f3` `b4297c3` `403a0c0` `65c832c` (Task 30, DQN in the spectator) `ace5b90` (merge PR #22), and the 2 stage commits of Task 35 (figures and the final models). All training and evals in this entry ran on `725fa74`  
+**Tests:** 932 (887 on main after PR #21, + 35 new in Task 30, + 10 new in Task 35). 922 ran all OK on my laptop before Task 35
 
 ### Start here (the short version)
 * **The final PPO agent wins 91.7% against 3 rule bots**, mean over 10 seeds, 95% CI 89.4 to 93.9, every seed between 87 and 96. The target was 70%. The rule bot itself wins 0.5% on the same games
@@ -15,6 +15,7 @@
 * **No PPO hyperparameter sweep**, because Jan's DQN uses one fixed untuned setting too, and the comparison stays fair that way
 * **PPO vs DQN: PPO wins**, 91.7% against 81.0% on Jan's first 5 seeds. Provisional until his seeds 5 to 9, but they can't change the winner
 * **The spectator now plays DQN agents too**, and PPO and DQN side by side on the same game
+* **The 20 final PPO models are on a GitHub release** (`ppo-final-v1`, see `docs/MODELS.md`), and the PPO figures for the report are in `docs/figures/`
 * **PPO is closed.** What's left in the project is Jan's DQN and Joelle's report
 
 ### Part 1: the setup (9.12)
@@ -72,6 +73,7 @@ Win % against 3 rule bots, 10 seeds per cell, same 200 games:
 
 ### Part 5: hyperparameter tuning
 * I emailed Teddy on 9.12 asking whether our reward and curriculum experiments count as the tuning the PDF asks for, or whether a PPO sweep is expected. He answered that he can't say without many more details. So no ruling either way
+* On 16.12 I emailed him again with all the details and yes or no questions. Waiting for his answer
 * **Decision (16.12): no PPO sweep.** Jan's DQN runs one fixed "v0" setting for all seeds. If only PPO got a sweep the head-to-head wouldn't be fair
 * What was tuned is the reward (8 rounds), the opponent curriculum (4 controlled comparisons), and the filter and the trap, one main change at a time with a measured result each time. PPO's own settings changed twice (ent_coef 0.05, and the smaller updates on 27.11). gamma, clip, gae_lambda, vf_coef, n_steps and network size were never varied, which goes in the report's limitations
 
@@ -79,7 +81,7 @@ Win % against 3 rule bots, 10 seeds per cell, same 200 games:
 * Jan's DQN on the same chain, seeds 0 to 4: **81.0%** against rule bots (73.5 to 84.0), whole ladder 58.9%. PPO: 91.7% and 90.7%
 * PPO's worst seed (87.0) is above DQN's best (84.0). For DQN's 10-seed mean to reach 91.7, seeds 5 to 9 would have to average over 100%. **So PPO is the main algorithm**
 * DQN is still good: 81% untuned, far over the target, and almost all its wins include a kill. Its weak spot is weak bots, it times out a lot against random bots
-* I gave Jan the full PPO side and a script that builds the final tables from his 10 eval folders
+* I sent Jan the full PPO side (all our numbers, the agreed rules) and a script that builds the final tables from his 10 eval folders
 
 ### Part 7: what went into the repo (PR #21)
 * **`docs/EXPERIMENTS.md`:** 33 new rows, every kept PPO run from E2b (25.11) to the final run, the filter-off evals, the rule bot baseline and the no-filter arm. Folders, commits and steps come from each run's own `meta.json`
@@ -87,12 +89,23 @@ Win % against 3 rule bots, 10 seeds per cell, same 200 games:
 * **`tests/test_final_plans.py`** (9 tests): the plans still load, the final phases equal the seeds 0 and 1 recipe, and the no-filter arm differs only in the filter and the trap
 * **`docs/REPRODUCE.md`:** the commit, versions, recipe, how to rerun both arms and every eval, and the numbers to expect. One line in the README points to it
 
-### Part 8: the spectator with DQN (Task 30)
+### Part 8: the spectator with DQN (Task 30, PR #22)
 * `python -m ui --agent <run folder>` now loads a DQN run folder too (`model.pt`), with Jan's loader, the same way the eval protocol does. So each game is still the evaluator's game on that seed
 * **Side by side:** `python -m ui --agent <PPO run> --agent2 <DQN run>`. Both play the same seed against the same bots on one clock, with a score per side
 * With two agents loaded, AGENT SPECTATOR opens CHOOSE AGENT: PPO, DQN or PPO VS DQN. In a game Tab switches to the next one on the same game, and the pause and result menus have CHANGE AGENT
 * `--eval-game K` plays the report's eval game K (seed 1,000,000 + K), so we can show a game from the tables. `--scale 2` makes the side by side window fit a small screen
 * Nothing in `rl/`, `game/` or `agents/` changed. I don't have a DQN run folder, so the DQN parts are only tested with an untrained `model.pt` so far
+
+### Part 9: the final models and the figures (Task 35)
+* **The models:** GitHub release `ppo-final-v1` has two zips, the 10 filter seeds and the 10 no-filter seeds (about 250 MB each). Each seed has `model.zip`, `config.json`, `meta.json` and `eval_curve.csv`, plus a SHA-256 list per arm
+* `docs/MODELS.md` says how to download and check them, and lists per seed the win %, the source run folder on my laptop and the SHA-256 of `model.zip`. They unpack into `runs/ppo_final/<arm>/seed<N>` and work with `rl.eval_protocol --run` and `python -m ui --agent`
+* **The figures**, made by `python -m rl.plot_ppo_final` from the run folders, in `docs/figures/`:
+  * `ppo_training_curves.png`: in-training win rate over all 4 phases, 10 seeds, filter arm next to the no-filter arm
+  * `ppo_phase_progress.png`: win % against rule bots after each phase, mean, 95% CI and each seed
+  * `ppo_final_per_seed.png`: the 10 final models against rule bots, with the rule bot's 0.5%
+  * `ppo_2x2.png`: how the games against rule bots ended in each cell of the 2 x 2
+  * `ppo_ladder.png`: the final models at every ladder level next to the rule bot, seed 7 marked
+* The data behind them is in `docs/figures/data/` (two CSVs), so the figures can be redrawn without the models. A test checks they give 91.7% (CI 89.4 to 93.9) and the 2 x 2 exactly
 
 ### Decisions I made
 
@@ -119,6 +132,10 @@ Win % against 3 rule bots, 10 seeds per cell, same 200 games:
   - Alternatives considered: a one-at-a-time sweep on the t13 phase, about 30 h of laptop time
   - Status: provisional (needs team OK)
 
+- **The final models go on a GitHub release, not in the repo**
+  - Why: 20 models are about 500 MB, too big for git, and `runs/` is ignored. A release gives Teddy one link and a fixed tag
+  - Status: provisional (needs team OK)
+
 - **PPO vs DQN head-to-head: 10 seeds each, the same eval, the better one is the main algorithm. DQN goes in the spectator unless it's much worse**
   - Why: a fair way to pick the main algorithm for the report
   - Status: team-agreed (9.12)
@@ -133,12 +150,12 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 
 ### AI-assisted parts
 * The Claude supervisor wrote the plan files, the launch guides and the AWS guide, checked every phase on a clean copy of `main` before I ran it, and wrote the analyses of the final run and the 2 x 2 from the raw eval files
-* Claude Code wrote the EXPERIMENTS.md rows, the plan files and REPRODUCE.md, and the spectator code and its 35 tests. The supervisor checked each patch on a fresh copy of `main`
+* Claude Code wrote the EXPERIMENTS.md rows, the plan files and REPRODUCE.md, the spectator code and its 35 tests, and the figure script, its 10 tests and MODELS.md. The supervisor checked each patch on a fresh copy of `main`
 * I made the design calls, ran the whole final run and the evals on my laptop, ran the AWS arm, and applied and merged every change
 
 ### Open questions for the team
 * Confirm everything under "ANY OBJECTIONS ON"
-* Where we put the final models so Teddy can get them (about 25 MB each, not in the repo)
+* Teddy's answer on hyperparameter tuning (asked again 16.12). If he says a PPO sweep is needed, we decide then
 
 ### Next task for whoever picks this up
 
@@ -153,7 +170,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 * Confirm that `808596a` is exactly the code your DQN runs used (they were made on a dirty `725fa74`), and add your `protocol.csv` and `games.csv` for all 10 seeds
 * `tests/test_diagnose_dqn.py::test_parse_spec` fails on Linux (a Windows path in the test). It passes on Windows
 
-**Joelle:** I'm sending you a full handover of all my work for the report: the story from start to end, every number in tables, and where each part fits in your draft. The 10-seed numbers above replace the 2-seed numbers in the draft. For the demo: `python -m ui --agent <run folder> --eval-game K`.
+**Joelle:** I sent you the full handover of all my work for the report: the story from start to end, every number in tables, and where each part fits in your draft. The 10-seed numbers above replace the 2-seed numbers in the draft. The PPO figures are in `docs/figures/` and the models in `docs/MODELS.md`. For the demo: `python -m ui --agent <run folder> --eval-game K`.
 
 
 ## 2026-12-16 — DQN halfway update (5/10 seeds)
