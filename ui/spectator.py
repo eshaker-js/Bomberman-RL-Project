@@ -1,4 +1,4 @@
-"""The agent spectator's game: a trained PPO agent against three bots. Pure: no pygame.
+"""The agent spectator's game: a trained PPO or DQN agent against three bots. Pure: no pygame.
 
 A spectator game is exactly the game ``rl.evaluate_agent`` plays on the same
 seed. It uses the same ``BombermanGymEnv`` (opponents, ``max_steps``, the
@@ -15,6 +15,11 @@ the result: ``result`` is the engine's outcome or ``"timeout"``.
 The session has the shape of ``ui.session.GameSession`` (``prev``, ``cur``,
 ``over``, ``advance``, ``restart``, ``label``, ``seed``), so the scene and the
 panel draw it the same way.
+
+A DQN agent (a ``rl.train_dqn`` run folder with ``model.pt``, Task 30)
+plays through ``rl.dqn.load_dqn_policy``, the same greedy policy
+``rl.eval_protocol`` evaluates it with, so the seed-for-seed match with the
+evaluator holds for DQN too.
 
 torch and stable-baselines3 are only loaded by ``load_agent``, so the human
 modes of the window start without them.
@@ -39,19 +44,33 @@ class Agent:
     """A loaded agent and the settings it plays with (read from its run folder)."""
 
     run: Path
-    policy: object  # rl.evaluate_agent.PPOPolicy: reset() and act(obs, state)
+    policy: object  # PPOPolicy or rl.dqn.DQNPolicy: reset() and act(obs, state)
     danger_obs: bool
     action_mask: str
     trap_bomb: bool
+    # "PPO", "MaskablePPO", "DQN" or "DoubleDQN" (Task 30); "" for a stand-in policy.
+    algorithm: str = ""
+
+    @property
+    def short_name(self) -> str:
+        """``"PPO"`` or ``"DQN"`` for the screen (``""`` when unknown)."""
+        if self.algorithm.endswith("PPO"):
+            return "PPO"
+        if self.algorithm.endswith("DQN"):
+            return "DQN"
+        return self.algorithm.upper()
 
 
 def load_agent(run_dir) -> Agent:
-    """Load the PPO agent of a run folder (the folder ``rl.evaluate_agent --run`` takes).
+    """Load the PPO or DQN agent of a run folder (the folder ``rl.evaluate_agent --run`` takes).
 
-    ``ValueError`` for a folder without ``model.zip`` or with a tabular
-    agent, and when the model and ``config.json`` disagree on the danger map.
+    PPO: ``model.zip``; DQN (Task 30): ``model.pt``, loaded exactly as
+    ``rl.eval_protocol`` loads it. Both play with the danger map, filter and
+    trap the run trained with. ``ValueError`` for a folder with neither model
+    or with a tabular agent, and when the model and ``config.json`` disagree
+    on the danger map.
     """
-    from rl.evaluate_agent import (PPOPolicy, check_observation, detect_kind,
+    from rl.evaluate_agent import (PPOPolicy, check_observation, detect_kind, is_maskable,
                                    run_settings, run_trap_bomb)
     run = Path(run_dir)
     if not run.is_dir():
@@ -60,13 +79,21 @@ def load_agent(run_dir) -> Agent:
         kind = detect_kind(run)
     except FileNotFoundError as error:
         raise ValueError(str(error)) from None
-    if kind != "ppo":
-        raise ValueError(f"{run} holds a {kind} agent; the spectator plays PPO agents only")
+    if kind not in ("ppo", "dqn"):
+        raise ValueError(f"{run} holds a {kind} agent; the spectator plays PPO and DQN agents only")
     trained = run_settings(run)
     trap = run_trap_bomb(run)
-    policy = PPOPolicy(run / "model.zip", action_mask=trained["action_mask"], trap_bomb=trap)
-    check_observation(policy.model, trained["danger_obs"], run / "model.zip")
-    return Agent(run, policy, trained["danger_obs"], trained["action_mask"], trap)
+    if kind == "dqn":
+        from rl.dqn import load_dqn_policy  # only needed for DQN runs
+        path = run / "model.pt"
+        policy = load_dqn_policy(path, trained["action_mask"], trap)
+        algorithm = policy.algorithm
+    else:
+        path = run / "model.zip"
+        policy = PPOPolicy(path, action_mask=trained["action_mask"], trap_bomb=trap)
+        algorithm = "MaskablePPO" if is_maskable(policy.model) else "PPO"
+    check_observation(policy.model, trained["danger_obs"], path)
+    return Agent(run, policy, trained["danger_obs"], trained["action_mask"], trap, algorithm)
 
 
 def opponent_names(opponents, seed: int) -> dict:
@@ -197,10 +224,65 @@ class SpectatorSession:
         return Overlay(danger, bomb_escape, blocked, forced, (me["x"], me["y"]), last)
 
     def label(self, character_id: int) -> str:
-        """Short name for a character's card."""
+        """Short name for a character's card: ``"PPO AGENT"`` / ``"DQN AGENT"`` for a loaded agent."""
         if character_id == AGENT_ID:
-            return "AGENT"
+            name = self.agent.short_name
+            return f"{name} AGENT" if name else "AGENT"
         return f"BOT {character_id} {self.names[character_id].upper()}"
+
+
+class CompareSession:
+    """Two agents on the same game (Task 30): same seed, same opponents, same bots.
+
+    Each side is an ordinary ``SpectatorSession``, so each side is exactly
+    the game the evaluator plays for that agent on ``seed``. Both start from
+    the same map, crates and bot seeds; they stay identical until the agents
+    act differently. ``advance`` moves every side that is still running by
+    one tick, so the two games share one clock. The compare game is over
+    when both sides are.
+    """
+
+    mode = MODE_SPECTATOR
+
+    def __init__(self, agents, opponents, seed: int, max_steps: int | None = None) -> None:
+        if len(agents) != 2:
+            raise ValueError(f"a compare game needs exactly 2 agents, got {len(agents)}")
+        self.opponents = opponents
+        self.sides = [SpectatorSession(agent, opponents, seed, max_steps) for agent in agents]
+
+    @property
+    def seed(self) -> int:
+        return self.sides[0].seed
+
+    @property
+    def agents(self) -> list:
+        return [side.agent for side in self.sides]
+
+    @property
+    def over(self) -> bool:
+        return all(side.over for side in self.sides)
+
+    @property
+    def results(self) -> list:
+        """Each side's ``result`` (``None`` while that side runs)."""
+        return [side.result for side in self.sides]
+
+    def restart(self) -> None:
+        """Both games again from the start, on the same seed."""
+        for side in self.sides:
+            side.restart()
+
+    def new_game(self, seed: int) -> None:
+        for side in self.sides:
+            side.new_game(seed)
+
+    def advance(self) -> list:
+        """One tick on every side that is still running; return which sides moved."""
+        moved = []
+        for side in self.sides:
+            moved.append(not side.over)
+            side.advance()
+        return moved
 
 
 class Score:

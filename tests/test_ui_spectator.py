@@ -302,6 +302,7 @@ class TestRealAgent(unittest.TestCase):
                          (True, "cautious", False))
         self.assertEqual(type(agent.policy.model).__name__, "MaskablePPO")
         self.assertTrue(agent.policy.deterministic)
+        self.assertEqual((agent.algorithm, agent.short_name), ("MaskablePPO", "PPO"))  # Task 30
 
     def test_same_game_as_the_evaluator_with_a_real_model(self):
         from rl.evaluate_agent import PPOPolicy
@@ -322,7 +323,7 @@ class TestRealAgent(unittest.TestCase):
         tabular = self.tmp / "tabular"
         tabular.mkdir(exist_ok=True)
         (tabular / "q_table.npz").write_bytes(b"")
-        with self.assertRaisesRegex(ValueError, "PPO agents only"):
+        with self.assertRaisesRegex(ValueError, "PPO and DQN agents only"):
             load_agent(tabular)
 
 
