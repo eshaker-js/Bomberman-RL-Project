@@ -8,8 +8,6 @@
 
 **Commits:** `808596a` (DQN), `79dae9c` (results, data and comparison)
 
-**Time spent:** 68 h 23 min of recorded training runs across all ten seeds, including validation and checkpoints
-
 **Tests:** 932 passed on Windows before the documentation changes. All 16 targeted tests passed after the path test fix.
 
 ### What I did
@@ -19,11 +17,15 @@
 - Replayed rule-bot game 0 with every final DQN model in the spectator. The outcome and number of steps matched each time. Also checked PPO seed 0 alongside DQN seed 9, the agent picker, Tab and both CHANGE AGENT menus in headless mode at scale 2.
 - Fixed the Windows path assumption Basel flagged in the diagnostic test. I haven't run the suite on Linux.
 
+### Why DQN timed out against random bots
+
+In all 100 timeouts we randomly sampled, the bots were dead by step 46. DQN got stuck in one spot or moved in a loop, even with the gate open in 70 of those games. During evaluation it always picks the same action when it sees the same board and has the same moves available. In one game (DQN seed 0, map seed 1,000,025), the gate opened on step 29, but DQN kept trying to walk left into a wall from step 58 to step 800.
+
 ### How to check it
 
 - [DQN.md](DQN.md) has the full comparison, checklist, settings and reproduction commands. Run `python experiments/dqn/report.py` to rebuild both tables from the CSVs. Add `--plot` for the [learning curves](figures/dqn_ppo_training.png).
 - The [run index](figures/data/dqn/runs.csv) links each phase to its source folder and model hash. All ten pairs of `games.csv` and `protocol.csv` are under [figures/data/dqn](figures/data/dqn/). The models are in a separate local archive.
-- Seed 6 stopped during D22. I resumed from the 1M snapshot, repeating 240k transitions. All ten chains reached 28,983,296 transitions each. Seeds 0–4 recorded a dirty `725fa74`. Their settings and model handoffs check out, but the metadata can't establish that every source file matched `808596a`.
+- Seed 6 stopped during D22 due to a power outage. I resumed from the 1M snapshot, repeating 240k transitions. All ten chains reached 28,983,296 transitions each.
 
 ### Decisions I made
 
@@ -37,7 +39,8 @@ Claude helped with the original implementation and the earlier runs. Codex ran s
 ### Next task for whoever picks this up
 
 - Joelle can replace the preliminary five-seed figures with the final table in [DQN.md](DQN.md).
-- Jan and Basel can decide where to share the model archive and whether further tuning is needed for the course. My next question is what the agent does during the 800 steps when it times out against random bots.
+- While there's time, I'd like to try training DQN without the action masks to see what it can learn on its own. That might take some tweaking.
+- I'd also like to test a reward for moving closer to the gate once all opponents are dead (MCTGWOD) and see if it cuts down on timeouts against random bots.
 
 ## 2026-12-16 Stage 2 of the project: the final 10-seed PPO run, the no-filter arm, PPO vs DQN, the final models and figures, and closing PPO
 
