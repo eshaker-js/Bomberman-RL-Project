@@ -1,0 +1,106 @@
+# DQN vs PPO on the final ten seeds
+
+**PPO wins the agreed comparison.** Against three rule bots, PPO won 1,833 of 2,000 games (91.65%) and DQN won 1,550 (77.50%). The gap was 14.15 percentage points. DQN clears the project's 70% target on average, with eight seeds above it. This compares the two recipes we ran. We did not search for the best possible DQN settings.
+
+## Official win rates (%)
+
+Each row uses the final D22 model, including seeds whose intermediate checkpoints scored better. Each level has 200 games per seed. The overall column gives each level equal weight. Time is the sum of the four phases' recorded wall seconds, rounded once per seed.
+
+| DQN seed | Time (h:mm:ss) | Random | Noisy50 | Noisy25 | Noisy10 | Rule | Overall |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 7:31:13 | 51 | 71 | 78.5 | 92 | 81.5 | 74.8 |
+| 1 | 7:26:08 | 32.5 | 37 | 46.5 | 67.5 | 84 | 53.5 |
+| 2 | 7:25:41 | 16.5 | 25.5 | 49 | 79 | 73.5 | 48.7 |
+| 3 | 7:25:06 | 33 | 39.5 | 52 | 84.5 | 83 | 58.4 |
+| 4 | 7:14:21 | 49 | 38.5 | 48 | 76.5 | 83 | 59 |
+| 5 | 7:03:48 | 80 | 75 | 76 | 88 | 88.5 | 81.5 |
+| 6 | 6:02:29 | 9.5 | 16 | 44 | 86.5 | 63 | 43.8 |
+| 7 | 6:04:00 | 24.5 | 33.5 | 41 | 71.5 | 73.5 | 48.8 |
+| 8 | 6:04:30 | 36 | 43.5 | 38 | 70 | 68.5 | 51.2 |
+| 9 | 6:05:43 | 31.5 | 44.5 | 72 | 84.5 | 76.5 | 61.8 |
+| **DQN mean** | **6:50:18** | **36.35** | **42.40** | **54.50** | **80.00** | **77.50** | **58.15** |
+| **PPO mean** | — | **86.00** | **87.90** | **92.20** | **95.50** | **91.65** | **90.65** |
+
+The 95% Student t interval for the mean rule-bot win rate across ten training seeds is **71.8–83.2%** for DQN and **89.4–93.9%** for PPO (9 degrees of freedom). The same 200 evaluation seeds recur across models. The unit for these intervals is the trained model. [Basel's PPO data](figures/data/evals.csv) give 91.65% and 90.65% before rounding to 91.7% and 90.7%.
+
+**Where DQN lost games.** Against random bots, all 1,273 non-wins were timeouts. Against rule bots, DQN had 219 timeouts, 225 losses and 6 draws. It averaged 0.036 kills per game against random bots and 1.70 against rule bots. Those counts identify a problem finishing games against weak opponents. They do not establish whether waiting, repeated moves or something else caused the timeouts. Seed 5 reached 80% against random bots while seed 6 reached 9.5%. Both count in the mean.
+
+## How to check the numbers
+
+From the repository root, run `python experiments/dqn/report.py`. It checks the 200 map IDs per level and the outcome counts in each DQN [games and protocol pair](figures/data/dqn/), then prints both tables using PPO's final filtered arm. It reads saved results only. Add `--plot` to redraw the figure with Matplotlib.
+
+![Training validation by phase. Thin lines show each DQN seed. Thick lines show the ten-seed DQN and PPO means.](figures/dqn_ppo_training.png)
+
+[Validation data](figures/data/dqn/training_curves.csv) cover all 620 DQN measurements. Each point uses maps 2,000,000–2,000,049 at phase start, every 500,000 transitions and phase end. D13 plays noisy25, then the other phases play rule bots. The trap is on in D19 and D20. The panels restart the horizontal axis because the conditions change at phase boundaries. Only the separate 1,000-game protocol determines the final score.
+
+## Comparison checklist
+
+The [December 9 agreement](history.md) fixes the judging and seed count. The [checklist](../dqn_fair_comparison_checklist.md) leaves training choices open. Jan's December 16 entry marked the starting recipe and fixed settings provisional. Basel's handoff then explicitly asked to finish seeds 5–9 unchanged.
+
+| Item | Evidence and choices |
+|---|---|
+| 1. Game | Both use `GAME_RULES` through `BombermanGymEnv`. Fuse and flames last four ticks, bomb capacity tops out at three, and games end at 800 steps. |
+| 2. Protocol | Both use `rl.eval_protocol` with three bots of one level at a time, the five levels above, deterministic play and maps 1,000,000–1,000,199 at every level. The scripted rule bot itself won 0.5% against rule bots on these maps ([baseline](EXPERIMENTS.md)). |
+| 3. Loader | The custom PyTorch model uses `model.pt`. The shared loader selects `DQNPolicy.reset/act` with greedy masked actions and zero exploration. No separate DQN scoring path. |
+| 4. Held-out seeds | `check_training_seed` checks environment starts, including resumes. `DQNEnvFactory` wraps resets in `TrainingSeedGuard`. Both evaluation ranges, 1,000,000–2,999,999 inclusive, are reserved. |
+| 5. Ten seeds | Seeds 0–9 ran the same four plans. Every phase reached its budget. The next phase loaded the same seed's final weights, verified by SHA-256. |
+| 6. PPO compatibility | The DQN addition kept the PPO rollout default and loader branch. The engine, rewards, observation, safety code and PPO trainer were unchanged. See `tests/test_final_plans.py` and `tests/test_train_dqn.py`. |
+| 7. Reporting | [Run index](figures/data/dqn/runs.csv) lists source folders, commits, dirty flags, times, transition counts, model hashes and protocol folders. The local handoff archive preserves the run files. |
+| 8. Tuning | The record below covers the configurations we ran. A DQN hyperparameter sweep remains a limitation. The earlier PPO curriculum experiments are not a DQN sweep. |
+| 9. Spectator | Tested all ten trained models on rule-bot game 0. Outcomes and lengths matched the game CSVs. Tested PPO seed 0 alongside DQN seed 9, agent selection, Tab, pause and result menus, game 0 and scale 2 with SDL's headless driver. |
+
+### Budget and provenance
+
+| Agent | Transitions per seed | Machine | Recorded time |
+|---|---:|---|---|
+| DQN | 28,983,296 | RTX 5060, i7-11700, 16 GB RAM | 68 h 23 min across the ten complete chains |
+| PPO | 28,983,296 | RTX 3050 laptop | About 63 h of laptop compute reported by Basel, with earlier runs reused |
+
+DQN time includes validation and checkpoint writes. It excludes separate official evaluations, downtime and discarded work. The PPO total covers a different mix of reused work, so the totals are unsuitable for a speed comparison. DQN used Python 3.13.2, PyTorch 2.15.0+cu132, Gymnasium 1.4.0, NumPy 2.5.5, SB3 and sb3-contrib 2.9.2.
+
+- **Seeds 0–4** recorded `725fa74` with uncommitted changes for training and evaluation. `808596a` is the first commit containing the implementation. The saved configs match the plans with the runtime exception below and seed-specific model paths. The dirty runs have no source snapshot proving byte-for-byte identity with that commit. Checking out clean `725fa74` alone would omit DQN.
+- **Seed 5** recorded clean `1700ecf`. **Seeds 6–9** recorded clean `6809b7c`. The training and evaluation paths match `808596a` on both clean revisions.
+- **Restarts** occurred at 1M transitions in seed 0 D13 (eight in-process environments switched to eight subprocesses) and seed 6 D22 (interruption after 1.24M, last 240k repeated). The trainer restores weights, optimizer, replay, counters and RNG state, then resets unfinished episodes on fresh training seeds. CUDA reruns need not match bit for bit.
+
+## What we tried and why
+
+We kept the 20 base channels plus two danger channels and the cautious filter throughout, matching the successful PPO recipe. The mask applies to exploration, greedy moves and the next-state target. The trap forces selected bombs only during the middle two phases. Optional filter-off evaluations are outside this comparison. The shared protocol does not offer stochastic DQN play.
+
+| Phase | Transitions | Opponents | Trap |
+|---|---:|---|---|
+| D13 | 6,995,968 | Idle, then noisy25, then noisy10 | Off |
+| D19 | 5,996,544 | Alternate noisy10 with one rule and two noisy10 | On |
+| D20 | 7,995,392 | Alternate noisy10 with two rule and one noisy10, then with three rule | On |
+| D22 | 7,995,392 | One noisy10 stage followed by three rule stages, repeated four times | Off |
+
+The [four JSON plans](../experiments/dqn/) give all rewards and stage lengths. D13 uses win +1, kill +0.3, step −0.001 and no separate timeout penalty. Later phases use +3, +3, −0.003 and timeout −1. Each phase after D13 copies the previous online weights to both networks and starts fresh Adam and replay state.
+
+**Standard DQN v0, all ten seeds.** SmallGridCNN (32/64/64 channels, 256 features), one hidden layer of 256 and six action values. Adam at 0.0001, discount 0.99, Huber loss, gradient norm cap 10, 500k replay slots, one batch of 256 every 16 transitions after 50k warm-up, hard target copy every 40k. D13 starts with uniform allowed moves during warm-up and decays epsilon from 1 to 0.05 over the first 1M transitions. Later phases use the loaded policy from the start and decay from 0.2 to 0.05 over 500k. No Double DQN or mid-run retuning. Keeping one setting makes seed variation interpretable. PPO informed the shared recipe, so this comparison cannot isolate the effect of the algorithm alone.
+
+**Engineering checks on December 13, seed 0.** The [smoke plan](../experiments/dqn/smoke.json) ran on CUDA for 6,000 transitions with a pause at 3,000. It completed 1,250 updates and won 3 of 25 test games. It was excluded from the final ten. The throughput benchmark used D13 with 50k replay, a 5k warm-up, 2k settling steps and 20k timed transitions (20,004 at 12 environments). It measured runtime rather than playing strength.
+
+| Device, environments, Torch threads | noisy10 t/s | rule t/s |
+|---|---:|---:|
+| CUDA, 8 in process, 1 | 1,178 | 590 |
+| CUDA, 8 subprocesses, 1 | 1,567 | 1,270 |
+| CUDA, 12 subprocesses, 1 | 1,725 | 1,417 |
+| CUDA, 4 in process, 1 | 1,126 | 551 |
+| CPU, 8 in process, 4 | 163 | 142 |
+
+Two noisy10 repeats at eight environments gave 1,175 and 1,125 t/s in process versus 1,596 and 1,596 in subprocesses. Eight workers preserve the reference environment count and fit the phase budgets. Twelve were faster in the benchmark but do not divide all the phase lengths evenly.
+
+## Reproduction and handoff
+
+Use the repository root and the dependencies above. Replace `<s>` with the same seed (0–9) on all four lines. Replace each directory placeholder with the folder printed by that phase. Each phase starts from the previous phase's **final** file.
+
+```text
+python -m rl.train_dqn --config experiments/dqn/d13_filter.json --seed <s>
+python -m rl.train_dqn --config experiments/dqn/d19_trap_mixed.json --seed <s> --init-model <D13>/model.pt
+python -m rl.train_dqn --config experiments/dqn/d20_harder.json --seed <s> --init-model <D19>/model.pt
+python -m rl.train_dqn --config experiments/dqn/d22_rule_heavy_notrap.json --seed <s> --init-model <D20>/model.pt
+python -m rl.eval_protocol --run <D22>
+python -m ui --agent <D22> --eval-game 0 --scale 2
+python -m ui --agent runs/ppo_final/filter/seed0 --agent2 <D22> --eval-game 0 --scale 2
+```
+
+The [PPO models](MODELS.md) are available separately. Jan's local `DQN-seeds-0-9.zip` contains all 40 phase models, configs, metadata, progress and validation CSVs, the ten official evaluation folders and a SHA-256 manifest. Extract into an empty directory to preserve existing runs. Use the D22 folder from the run index under the extracted `runs/` to evaluate or watch a model. Intermediate checkpoints and replay buffers are excluded. The archive has not been published. The CSVs in this repository suffice to reproduce the comparison and chart.

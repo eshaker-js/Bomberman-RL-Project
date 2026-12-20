@@ -55,7 +55,10 @@ class RecorderTest(unittest.TestCase):
     def test_parse_spec(self):
         spec = parse_spec(r"x=C:\runs\a\checkpoints\model_7500000.pt:notrap")
         self.assertEqual((spec.label, spec.trap), ("x", False))
-        self.assertEqual(spec.run_dir.name, "a")
+        self.assertEqual(spec.model, r"C:\runs\a\checkpoints\model_7500000.pt")
+        # Check directory traversal with a path that works on both POSIX and Windows.
+        checkpoint = parse_spec("x=runs/a/checkpoints/model_7500000.pt:notrap")
+        self.assertEqual(checkpoint.run_dir.name, "a")
         self.assertTrue(parse_spec("y=runs/b/model.pt:trap").trap)
         with self.assertRaises(argparse.ArgumentTypeError):
             parse_spec("z=runs/b/model.pt")
