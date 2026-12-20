@@ -2,6 +2,43 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-20 — DQN finished all 10 seeds and the comparison with PPO
+
+**Author:** Jan Salama
+
+**Commits:** `808596a` (DQN), `79dae9c` (results, data and comparison)
+
+**Time spent:** 68 h 23 min of recorded training runs across all ten seeds, including validation and checkpoints
+
+**Tests:** 932 passed on Windows before the documentation changes. All 16 targeted tests passed after the path test fix.
+
+### What I did
+
+- Finished seeds 5–9 with the settings from my first five seeds. DQN won **77.5%** against three rule bots (1,550/2,000). PPO won **91.65%** (1,833/2,000). DQN beat the 70% target on average, and PPO stays our main agent.
+- The biggest gap was against random bots. DQN won 727 games and timed out in all 1,273 others. Seed 5 won 80% and seed 6 only 9.5% against those bots. Across all five levels DQN won **58.15%** and PPO **90.65%**.
+- Replayed rule-bot game 0 with every final DQN model in the spectator. The outcome and number of steps matched each time. Also checked PPO seed 0 alongside DQN seed 9, the agent picker, Tab and both CHANGE AGENT menus in headless mode at scale 2.
+- Fixed the Windows path assumption Basel flagged in the diagnostic test. I haven't run the suite on Linux.
+
+### How to check it
+
+- [DQN.md](DQN.md) has the full comparison, checklist, settings and reproduction commands. Run `python experiments/dqn/report.py` to rebuild both tables from the CSVs. Add `--plot` for the [learning curves](figures/dqn_ppo_training.png).
+- The [run index](figures/data/dqn/runs.csv) links each phase to its source folder and model hash. All ten pairs of `games.csv` and `protocol.csv` are under [figures/data/dqn](figures/data/dqn/). The models are in a separate local archive.
+- Seed 6 stopped during D22. I resumed from the 1M snapshot, repeating 240k transitions. All ten chains reached 28,983,296 transitions each. Seeds 0–4 recorded a dirty `725fa74`. Their settings and model handoffs check out, but the metadata can't establish that every source file matched `808596a`.
+
+### Decisions I made
+
+- Kept the 22 channels, cautious filter and PPO curriculum, with the trap only in D19 and D20. Switching to Double DQN or tuning halfway through would have mixed two setups in one average.
+- The team agreed on the ten-seed comparison and common evaluation on 9.12. Basel asked me to finish the same setup on 16.12. The DQN optimizer settings stayed fixed throughout. The speed benchmarks measured runtime, so we still have no DQN hyperparameter sweep to report.
+
+### AI-assisted parts
+
+Claude helped with the original implementation and the earlier runs. Codex ran seeds 6–9 and their evaluations, checked the saved games and models, tested the spectator and helped prepare the comparison, figure and this entry.
+
+### Next task for whoever picks this up
+
+- Joelle can replace the preliminary five-seed figures with the final table in [DQN.md](DQN.md).
+- Jan and Basel can decide where to share the model archive and whether further tuning is needed for the course. My next question is what the agent does during the 800 steps when it times out against random bots.
+
 ## 2026-12-16 Stage 2 of the project: the final 10-seed PPO run, the no-filter arm, PPO vs DQN, the final models and figures, and closing PPO
 
 **Author:** Basel Swaid  
