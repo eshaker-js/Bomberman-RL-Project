@@ -1,0 +1,17 @@
+{
+  "_about": "Smoke test of the plan runner: 2 seeds of 4,096 steps against 3 random bots on the CPU, then 10 games per ladder level. Takes about a minute and shows every part of a plan (training, evaluation during training, the protocol, the summary). Not a result: the agent has learned nothing yet. Run with: python -m rl.run_ppo_seeds experiments/ppo/smoke.json",
+  "name": "smoke",
+  "seeds": [0, 1],
+  "parallel": 1,
+  "config": {
+    "opponents": "random",
+    "total_timesteps": 4096,
+    "eval_every": 2048,
+    "eval_games": 5,
+    "checkpoint_every": 2048,
+    "checkpoint_keep_every": 2048,
+    "device": "cpu"
+  },
+  "variants": {"v0": {}},
+  "evaluation": {"games": 10, "stochastic": false}
+}

@@ -2,6 +2,33 @@
 
 A Bomberman-style game built for our Reinforcement Learning course project, plus the tools to train an RL agent on it. The game is turn-based underneath: every character makes one move per tick. The rules engine (`game/environment.py`) runs without any window, so an agent can play thousands of games fast, while the retro game window (`ui/`) lets humans play the same rules in real time.
 
+## Results
+
+Our final agent, PPO with a danger map and a safety filter, wins **91.65%** of its games against three rule bots. Our target was 70%. Each trained agent below ran on 10 seeds, and every model played the same 200 games per opponent level. Win %, mean over the seeds:
+
+| Agent | 3 random | 3 noisy50 | 3 noisy25 | 3 noisy10 | **3 rule bots** |
+| --- | --- | --- | --- | --- | --- |
+| **PPO** (final agent) | 86.0 | 87.9 | 92.2 | 95.5 | **91.65** (95% CI 89.4 to 93.9) |
+| DQN, same rewards, curriculum, filter and step budget | 36.35 | 42.4 | 54.5 | 80.0 | **77.5** (95% CI 71.8 to 83.2) |
+| Our rule bot, playing as the agent (no learning) | 100 | 99 | 97.5 | 96 | **0.5** |
+
+A noisy bot is a rule bot that makes a random move 50%, 25% or 10% of the time.
+
+![Win rate of the ten final PPO models on every opponent level, next to the rule bot](docs/figures/ppo_ladder.png)
+
+- **The agent needs its safety filter.** With the filter switched off, the same ten PPO models win none of 10,000 games. PPO trained without the filter, with the same number of steps, wins 1 of 2,000 games against rule bots.
+- **It is weaker against random bots than against rule bots.** All its non-wins against random bots are timeouts, and more than half of those come from one seed (seed 7, 24.5% wins). DQN has the same problem, more strongly.
+
+Where to find what:
+
+| Document | What it holds |
+| --- | --- |
+| [Final report (PDF)](docs/report/Learning_to_Win_at_Bomberman_Final_Report.pdf) | the whole project: problem, methods, results, discussion |
+| [docs/REPRODUCE.md](docs/REPRODUCE.md) | how to train and evaluate the final PPO agents from scratch, and the numbers to expect |
+| [docs/MODELS.md](docs/MODELS.md) | download the trained PPO models, watch them and evaluate them |
+| [docs/DQN.md](docs/DQN.md) | the DQN agent and its comparison with PPO |
+| [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | one row per experiment, including the ones that failed |
+| [docs/history.md](docs/history.md) | our work log. "Task N" in the code and the docs refers to it |
 
 ## Install
 
@@ -12,6 +39,8 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+On Linux or macOS the second line is `source .venv/bin/activate`. `requirements.txt` gives minimum versions. To get the exact versions of our final runs (Python 3.13), install `requirements-lock.txt` instead.
 
 ## Play
 
@@ -25,7 +54,7 @@ The start screen offers three modes:
 
 - **Free World:** you alone on a random map, to try the rules
 - **Player vs Bots:** you against 3 bots (Random, Rule or Mixed)
-- **Agent Spectator:** watch a trained PPO agent play against 3 bots (see below)
+- **Agent Spectator:** watch a trained PPO or DQN agent play against 3 bots, or two agents side by side (see below)
 
 ### Controls
 
@@ -40,12 +69,18 @@ The game ticks by itself every 250 ms. The last key you pressed during a tick is
 
 ### Agent Spectator
 
-Start the window with the run folder of a trained agent (the same folder `python -m rl.evaluate_agent --run` takes, the one with `model.zip` and `config.json`):
+Start the window with the run folder of a trained agent (the same folder `python -m rl.evaluate_agent --run` takes, the one with `config.json` and `model.zip` for PPO or `model.pt` for DQN). [docs/MODELS.md](docs/MODELS.md) has our trained PPO agents to download:
 
 ```text
-python -m ui --agent runs\<plan>\<variant>\seed0\<time>_ppo_seed0
+python -m ui --agent runs/ppo_final/filter/seed0
 python -m ui --agent <run folder> --seed 0
+python -m ui --agent <run folder> --eval-game 0
+python -m ui --agent <PPO run folder> --agent2 <DQN run folder> --scale 2
 ```
+
+- `--agent2` loads a second agent, and both play the same game side by side.
+- `--eval-game K` starts at game K (0 to 199) of the evaluation, the same as `--seed` 1,000,000 + K.
+- `--scale N` (1 to 6) sets the window size. Use a smaller number if the window doesn't fit your screen.
 
 Then choose **Agent Spectator** and the opponents: 3 rule bots, 3 noisy10 bots, 3 random bots, or the training table (1 rule bot and 2 noisy10 bots in random seats). The agent (blue, character 0) plays by itself, game after game.
 
@@ -103,11 +138,7 @@ A destroyed crate may drop a buff (never the gate's crate): **range** (+1 blast 
 
 ## Training and evaluation (`rl/`)
 
-For the [ten-seed DQN vs PPO comparison](docs/DQN.md), run `python experiments/dqn/report.py` from the repository root. The checked-in game records are enough to rebuild the tables.
-
-To rebuild the final PPO results (both arms, every plan file, the evaluations and the numbers to expect), see [docs/REPRODUCE.md](docs/REPRODUCE.md).
-
-The trained final models (both arms, 10 seeds each) are on the GitHub release `ppo-final-v1`: download and run commands in [docs/MODELS.md](docs/MODELS.md). Figures of the final run are in [docs/figures/](docs/figures/) (`python -m rl.plot_ppo_final plot` redraws them).
+The final results have their own guides: [docs/REPRODUCE.md](docs/REPRODUCE.md) for PPO and [docs/DQN.md](docs/DQN.md) for DQN. `python experiments/dqn/report.py` rebuilds the DQN vs PPO tables from the saved games, and `python -m rl.plot_ppo_final plot` redraws the PPO figures in [docs/figures/](docs/figures/). Neither needs a trained model.
 
 Install the RL packages (CPU-only torch first, then the rest):
 
@@ -121,17 +152,18 @@ From the repository root:
 ```text
 python -m rl.train_tabular --episodes 3000 --seed 0
 python -m rl.train_ppo --timesteps 10000 --seed 0
+python -m rl.train_dqn --config experiments/dqn/smoke.json --seed 0
 python -m rl.evaluate_agent --run runs/<run folder> --opponents random
 python -m agents.ladder_eval --games 200 --game-rules
 python -m agents.buff_eval --games 200
 python -m rl.benchmark_ppo --high-priority
-python -m rl.run_ppo_seeds experiments/ppo/first_runs.json
+python -m rl.run_ppo_seeds experiments/ppo/smoke.json
 python -m rl.run_ppo_seeds --continue runs/<plan folder>
 python -m rl.eval_protocol --run runs/<ppo run folder>
 python -m rl.plot_ppo runs/<plan folder>
 ```
 
-`rl.benchmark_ppo` measures how fast PPO trains on this computer and prints the settings and step counts for the long runs. `rl.run_ppo_seeds` trains and evaluates a plan of PPO runs (several seeds) and summarises them with 95% confidence intervals; after a stop, `--continue` finishes only what is left. `rl.eval_protocol` evaluates a PPO run against all 5 ladder levels, 200 games each, on the evaluation seeds (from 1,000,000; training never plays them). `rl.plot_ppo` draws the learning curves from the evaluation during training.
+`rl.benchmark_ppo` measures how fast PPO trains on this computer and prints the settings and step counts for the long runs. `rl.run_ppo_seeds` trains and evaluates a plan of PPO runs (several seeds) and summarises them with 95% confidence intervals; after a stop, `--continue` finishes only what is left. `experiments/ppo/smoke.json` is a tiny plan (2 seeds of 4,096 steps, about 1.5 minutes on a CPU) that shows the whole runner. `first_runs.json`, `e2_waiting.json` and `curriculum.json` in the same folder are templates: they hold `null` where a value depends on your computer, and they refuse to start until you fill it in. `rl.train_dqn` trains our own DQN; its `smoke.json` takes about a minute, and the four plans of the final DQN chain are in `experiments/dqn/` (commands in [docs/DQN.md](docs/DQN.md)). `rl.eval_protocol` evaluates a PPO or DQN run against all 5 ladder levels, 200 games each, on the evaluation seeds (from 1,000,000; training never plays them). `rl.plot_ppo` draws the learning curves from the evaluation during training.
 
 Training and agent evaluation write a new folder in `runs/` (config, seed, git commit, metrics, model). `rl/config.py` holds every training value (all v0); any script takes `--config overrides.json`. `agents.ladder_eval` checks the opponent ladder, `agents.buff_eval` measures what each buff is worth to the rule bot.
 
@@ -231,6 +263,14 @@ The UI tests are skipped automatically if pygame is not installed.
 - `game/play.py`: the original simple debug client (old timing, single player)
 - `ui/`: the retro game window (`python -m ui`)
 - `agents/`: baseline bots, match runner and evaluation
+- `rl/`: everything about learning
+  - `bomberman_env.py`, `observation.py`, `config.py`: the Gymnasium environment, what the agent sees, and every training value
+  - `danger.py`, `safety.py`: the danger map, the safety filter and the trap
+  - `train_tabular.py`, `train_ppo.py`, `train_dqn.py`: the three algorithms (`dqn.py` and `dqn_envs.py` belong to DQN)
+  - `run_ppo_seeds.py`, `curriculum.py`, `init_model.py`: plans over several seeds, training stages, and continuing from a saved model
+  - `eval_protocol.py`, `evaluate_agent.py`, `seeds.py`: the evaluation, and the game seeds that training never plays
+  - `benchmark_*.py`, `plot_*.py`, `sweep_tabular.py`, `diagnose_dqn.py`: speed tests, figures, the tabular sweep and a DQN diagnosis
+- `experiments/`: the plan files of the runs (`tabular/`, `ppo/`, `dqn/`). `ppo/final/` is the final recipe, and `ppo_reference/` holds copies of four of its plans for the DQN tests
 - `tests/`: all tests
-- `docs/history.md`: what each of us did and why
+- `docs/`: the documents listed under Results, the figures and their data
 - `docs/WORKFLOW.md`: our checklist for every work session
