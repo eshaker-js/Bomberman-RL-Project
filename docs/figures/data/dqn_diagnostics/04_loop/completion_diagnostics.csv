@@ -1,0 +1,7 @@
+level,policy,shared_adaptive_B_wins,mean_shared_post_steps,adaptive_B_mean_shared_post_steps,timeouts,timeouts_detected,timeout_mean_interventions,timeouts_last_100_periodic,undetected_post_timeouts,undetected_post_timeouts_period_over_4_last_100
+random,A,344,74.03197674418605,100.90406976744185,132,82,34.35606060606061,88,50,50
+random,B,250,36.628,75.012,237,187,96.83966244725738,237,50,50
+random,C,384,96.38541666666667,108.5,93,86,81.87096774193549,1,7,0
+rule,A,399,3.9674185463659146,5.102756892230577,40,0,0,0,0,0
+rule,B,399,3.962406015037594,5.102756892230577,40,0,0,0,0,0
+rule,C,399,4.81704260651629,5.102756892230577,40,0,0,0,0,0

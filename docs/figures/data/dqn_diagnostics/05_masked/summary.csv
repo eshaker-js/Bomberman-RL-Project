@@ -1,0 +1,5 @@
+baseline,level,unit,games,win,loss,draw,timeout,win_rate,loss_rate,draw_rate,timeout_rate,death_rate,kills_per_game,self_kill_rate,win_steps,episode_steps,explorations,timeout_all_dead,timeout_gate_open,all_dead_games,all_dead_rate,survived_clear_games,survived_clear_rate,win_given_clear,win_given_survived,timeout_given_survived,post_steps_to_win,gate_open_before,gate_open_at_clear,avg_q_calls,combat_explorations,post_explorations
+A,random,RNG repetition,500,491,0,0,9,0.982,0.0,0.0,0.018,0.0,0.01,0.0,298.4236252545825,307.452,307.452,9,9,500,1.0,500,1.0,0.982,0.982,0.018,284.32586558044807,0,1,0,14.092,293.36
+A,rule,RNG repetition,500,0,296,2,202,0.0,0.592,0.004,0.404,0.596,0.02,0.412,,512.412,512.412,0,0,2,0.004,0,0.0,0,,,,0,2,0,512.412,0
+B,random,training seed,500,493,0,0,7,0.986,0.0,0.0,0.014,0.0,0.03,0.0,281.62474645030426,288.882,275.01,7,6,500,1.0,500,1.0,0.986,0.986,0.014,267.5760649087221,0,18,13.872,0.142,274.868
+B,rule,training seed,500,373,60,1,66,0.746,0.12,0.002,0.132,0.122,1.684,0.062,420.12868632707773,436.774,87.462,26,26,400,0.8,399,0.798,0.9325,0.9348370927318296,0.06516290726817042,103.171581769437,0,400,349.312,3.624,83.838

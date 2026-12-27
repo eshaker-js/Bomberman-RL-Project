@@ -1,0 +1,9 @@
+{
+  "checked_detections": 39160,
+  "checked_games": 3000,
+  "checks": "Input hashes, weights, pairings, combat boundaries, exploration draws, trigger steps, resets, masks, Q gap order, revisits and unchanged C outcomes without triggers",
+  "command": "python -m experiments.dqn.loop_report <fresh-loop-run>",
+  "rates": "Pooled fractions. Sample SD over models, undefined quantities blank. Returned rate among affected games and returned_all_rate among all. First-to-win averaged over wins with an intervention. Includes the override step.",
+  "report_seconds": 2.7794653000000835,
+  "suffix": "Longest exact terminal periodic run with >=3 full copies of decision-state IDs. Descriptive only, ties favor shorter periods. No policy reads this statistic."
+}
