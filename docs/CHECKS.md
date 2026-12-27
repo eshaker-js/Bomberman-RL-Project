@@ -160,3 +160,20 @@ python experiments/checks/training_logs.py runs/<plan folder> [more folders] --o
 - **Paired tests** (exact McNemar test on the maps only one side won, three rule bots, seeds 0 and 1): t20 harder tables against the same table 66 / 28 (p = 0.0001; seed 0 p = 0.0005, seed 1 p = 0.07). t22 without against with the trap 33 / 18 (p = 0.049). t23 short against full recipe, seed 0 7 / 18 (p = 0.043) and seed 1 10 / 13 (p = 0.68). The t20 agents played with the trap on. Data: [tuning_games.csv](figures/data/checks/tuning_games.csv).
 - **PPO against DQN**, three rule bots, ten seeds each: Welch's t = 5.2, p = 0.0002. Data: [evals.csv](figures/data/evals.csv) and [the DQN games](figures/data/dqn/).
 - **Forgetting** in phase 3: each noisy10 stage cost PPO 12 to 22 points against rule bots (mean 17) and DQN 5 points on average. This uses the 50 validation games after every stage, averaged over the seeds. Data: [training_curves.csv](figures/data/training_curves.csv) and [the DQN one](figures/data/dqn/training_curves.csv).
+
+## 9. The trap after phase 2
+
+How much did the agent lean on the forced bomb right after phase 2 (t19)? The ten phase 2 models against three rule bots, 200 official games per seed, most likely action:
+
+| Trap | Mean | Seed 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| on | 46.05% | 48.5 | 72 | 60.5 | 71.5 | 2 | 36.5 | 76.5 | 24 | 29.5 | 39.5 |
+| off | 16.3% | 2 | 57.5 | 31.5 | 9.5 | 1.5 | 21.5 | 0 | 10 | 5 | 24.5 |
+
+```
+python -m rl.eval_protocol --run runs/<phase 2 run> --levels rule --trap-bomb off
+```
+
+- Trap off is new: 2,000 games at commit 725fa74 ([t19_trap_off_games.csv](figures/data/checks/t19_trap_off_games.csv)). Seeds 0 and 1 had the same test on 3 December, and all 400 games came out the same.
+- Trap on was not played again. Those are the evaluations we already had of the same models, on the same maps ([evals.csv](figures/data/evals.csv), phase 2).
+- **The phase 2 models are not in the release**, which only has the models after phase 4. They are on the laptop that trained them. Without them you first have to train phases 1 and 2 ([REPRODUCE.md](REPRODUCE.md)), and retrained models will give slightly different numbers.

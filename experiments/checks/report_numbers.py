@@ -285,6 +285,19 @@ def early_runs():
           f"{float(passive['mean_steps_vs_rule']):.0f} steps against 3 rule bots")
 
 
+def trap_after_phase_2():
+    title("Phase 2 (t19) models against 3 rule bots, trap on and off (same 200 maps)")
+    trap_on = {r["seed"]: int(r["win"]) / 2 for r in read("evals.csv") if r["arm"] == "filter"
+               and r["phase"] == "2" and r["trap"] == "True" and r["level"] == "rule"}
+    games = defaultdict(list)
+    for row in read("checks/t19_trap_off_games.csv"):
+        games[row["model_seed"]].append(row)
+    trap_off = {seed: 100 * wins(part) / len(part) for seed, part in games.items()}
+    for label, rates in (("on ", trap_on), ("off", trap_off)):
+        print(f"  trap {label}: mean {stats.mean(rates.values()):.2f}%, per seed "
+              f"{', '.join(f'{rates[seed]:g}' for seed in sorted(rates))}")
+
+
 if __name__ == "__main__":
     new_maps()
     final_games()
@@ -295,3 +308,4 @@ if __name__ == "__main__":
     endings()
     comparisons()
     early_runs()
+    trap_after_phase_2()
