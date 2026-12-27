@@ -28,6 +28,7 @@ Where to find what:
 | [docs/MODELS.md](docs/MODELS.md) | download the trained PPO models, watch them and evaluate them |
 | [docs/DQN.md](docs/DQN.md) | the DQN agent and its comparison with PPO |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | one row per experiment, including the ones that failed |
+| [docs/CHECKS.md](docs/CHECKS.md) | the extra checks behind the report: new maps, random moves, what the networks know about danger, training-log numbers |
 | [docs/history.md](docs/history.md) | our work log. "Task N" in the code and the docs refers to it |
 
 ## Install
@@ -270,7 +271,7 @@ The UI tests are skipped automatically if pygame is not installed.
   - `run_ppo_seeds.py`, `curriculum.py`, `init_model.py`: plans over several seeds, training stages, and continuing from a saved model
   - `eval_protocol.py`, `evaluate_agent.py`, `seeds.py`: the evaluation, and the game seeds that training never plays
   - `benchmark_*.py`, `plot_*.py`, `sweep_tabular.py`, `diagnose_dqn.py`: speed tests, figures, the tabular sweep and a DQN diagnosis
-- `experiments/`: the plan files of the runs (`tabular/`, `ppo/`, `dqn/`). `ppo/final/` is the final recipe, and `ppo_reference/` holds copies of four of its plans for the DQN tests
+- `experiments/`: the plan files of the runs (`tabular/`, `ppo/`, `dqn/`). `ppo/final/` is the final recipe, and `ppo_reference/` holds copies of four of its plans for the DQN tests. `checks/` has the scripts of [docs/CHECKS.md](docs/CHECKS.md)
 - `tests/`: all tests
 - `docs/`: the documents listed under Results, the figures and their data
 - `docs/WORKFLOW.md`: our checklist for every work session
