@@ -10,13 +10,49 @@ All plan files are in `experiments/ppo/final/`. Nothing here needs a code change
 
 To use the trained models without retraining, download them instead: [MODELS.md](MODELS.md). Figures of these results: [figures/](figures/).
 
-## 1. Code and versions
+## 1. Setup: install, copy the plans, check out the commit
 
-Use commit **`725fa74`** for an exact rerun: every final-run training and every evaluation in this guide ran on it, with a clean tree (`meta.json` of each run records the commit and a dirty flag). Seeds 0 to 4 got their first phase on `524a0aa` and seeds 0 and 1 their later phases on `df6607f`; the code paths those configs use are the same as on `725fa74` (a tiny phase-1 training on `524a0aa` and on the main of 9.12 gave identical weights and identical eval games). Later commits added DQN and touched `rl/config.py`, `rl/curriculum.py` and `rl/eval_protocol.py`; `tests/test_final_plans.py` checks that the plans still load and keep the same configs on the current code, but only `725fa74` is the code that actually ran.
+Do these three steps in this order. The plan files and this guide were added to the repository after the final run, so they are not on the commit that trained it. Checking that commit out first makes `experiments/ppo/final/` disappear from the working folder. Keep this page open on GitHub, or read it from your copy of step 2.
+
+**Step 1.** Clone the repository and install the versions of the final run:
+
+```text
+git clone https://github.com/eshaker-js/Bomberman-RL-Project
+cd Bomberman-RL-Project
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-lock.txt
+```
+
+On Linux or macOS the fourth line is `source .venv/bin/activate`. For training on the GPU, install the CUDA build of torch 2.15.0 before the last line (see "Training on the GPU" in the README).
+
+**Step 2.** Copy the plan files, and this guide, to a folder **outside** the repository. The run commands below use this copy. Windows PowerShell:
+
+```text
+$F = "$HOME\plans\final"
+New-Item -ItemType Directory -Force "$HOME\plans" | Out-Null
+Copy-Item -Recurse experiments\ppo\final $F
+Copy-Item docs\REPRODUCE.md "$HOME\plans"
+```
+
+Linux or macOS:
+
+```text
+cp -r experiments/ppo/final ~/final
+cp docs/REPRODUCE.md ~/
+```
+
+The copy has to be outside the repository for a second reason too: `final_chain.py fill` writes into `filled/` next to the plans, and any new file inside the repository marks every run's commit as dirty.
+
+**Step 3.** Check out the commit that ran:
 
 ```text
 git checkout 725fa74
 ```
+
+`git checkout main` brings you back to the current code. Always run the commands below from the repository root.
+
+**Why this commit.** Use **`725fa74`** for an exact rerun: every final-run training and every evaluation in this guide ran on it, with a clean tree (`meta.json` of each run records the commit and a dirty flag). Seeds 0 to 4 got their first phase on `524a0aa` and seeds 0 and 1 their later phases on `df6607f`; the code paths those configs use are the same as on `725fa74` (a tiny phase-1 training on `524a0aa` and on the main of 9.12 gave identical weights and identical eval games). Later commits added DQN and touched `rl/config.py`, `rl/curriculum.py` and `rl/eval_protocol.py`; `tests/test_final_plans.py` checks that the plans still load and keep the same configs on the current code, but only `725fa74` is the code that actually ran.
 
 Versions used on every run (recorded in each `plan.json` and `meta.json`):
 
@@ -30,7 +66,7 @@ Versions used on every run (recorded in each `plan.json` and `meta.json`):
 | numpy | 2.5.5 |
 | pygame | 2.6.1 |
 
-Machines: the main arm trained on a laptop (Windows 11, Intel i5-13500H, RTX 3050 6 GB); the no-filter arm on an AWS g4dn.2xlarge (Ubuntu, 8 vCPU, T4). Training uses the GPU (`"device": "cuda"` in every plan); every evaluation runs on the CPU. Install the CUDA build of torch for your driver (see "Training on the GPU" in the README), then `pip install -r requirements.txt` with the versions above.
+Machines: the main arm trained on a laptop (Windows 11, Intel i5-13500H, RTX 3050 6 GB); the no-filter arm on an AWS g4dn.2xlarge (Ubuntu, 8 vCPU, T4). Training uses the GPU (`"device": "cuda"` in every plan); every evaluation runs on the CPU. `requirements-lock.txt` holds the package versions of the table.
 
 On AWS's Deep Learning AMI, run `unset LD_LIBRARY_PATH` before training: the AMI points it at its own CUDA libraries, and torch then fails to load cuDNN.
 
@@ -70,21 +106,31 @@ Every file in `experiments/ppo/final/`, `as_run/` and `lineage/` that trained so
 
 **Templates and `__PREV__`.** A phase that continues another one needs that phase's plan folder (`runs/<time>_ppo-plan_seed<first seed>`), which only exists once it has run. The templates hold `"__PREV__"` in its place, and `final_chain.py fill <template> <previous plan name>` writes a copy with the newest folder of that plan name into `filled/` next to the template. If there is no such folder, it writes nothing, so the next phase fails at once instead of starting from the wrong models.
 
-**Copy the folder outside the repository before running.** `fill` writes into `filled/`, and any new file inside the repository marks every run's commit as dirty. The final run used a copy in `C:\...\plans\final` (Windows) and `~/final` (Linux). The commands below call that copy `$F` (PowerShell) or `~/final` (bash). Always run from the repository root.
+**The copy.** The commands below call the copy from section 1, step 2 `$F` (PowerShell) or `~/final` (bash). The final run used the same layout.
 
 ## 4. Main arm (filter on), seeds 0 to 9
 
 ### Seeds 2 to 9 (the final run, 11 to 15.12)
 
-Windows PowerShell, from the repository root, one line so nothing waits at the prompt. Batch A (seeds 2 to 4) first needs phase 1 of those seeds: run `lineage\t13_filter_seeds234.json`, then write its plan folder into `final_A1_t19_seeds234.json`'s `start_from.plan_dir` (it holds ours, `runs/20261128-024002-405184_ppo-plan_seed2`).
+Windows PowerShell, from the repository root, one line so nothing waits at the prompt. Batch A (seeds 2 to 4) first needs phase 1 of those seeds: run `lineage\t13_filter_seeds234.json`, then write its plan folder into the copy of `final_A1_t19_seeds234.json`, in `start_from.plan_dir` (it holds ours, `runs/20261128-024002-405184_ppo-plan_seed2`). Do that before you paste the long line.
 
 ```text
-$py = "<venv>\Scripts\python.exe"; $F = "<copy of experiments\ppo\final>"
+$py = ".venv\Scripts\python.exe"; $F = "$HOME\plans\final"
 & $py -m rl.run_ppo_seeds "$F\lineage\t13_filter_seeds234.json"
 & $py -m rl.run_ppo_seeds "$F\final_A1_t19_seeds234.json"; & $py "$F\final_chain.py" fill "$F\final_A2_t20_seeds234.json" final_t19_seeds234; & $py -m rl.run_ppo_seeds "$F\filled\final_A2_t20_seeds234.json"; & $py "$F\final_chain.py" fill "$F\final_A3_rh_seeds234.json" final_t20_seeds234; & $py -m rl.run_ppo_seeds "$F\filled\final_A3_rh_seeds234.json"; & $py -m rl.run_ppo_seeds "$F\final_B0_t13_seeds56789.json"; & $py "$F\final_chain.py" fill "$F\final_B1_t19_seeds56789.json" final_t13_seeds56789; & $py -m rl.run_ppo_seeds "$F\filled\final_B1_t19_seeds56789.json"; & $py "$F\final_chain.py" fill "$F\final_B2_t20_seeds56789.json" final_t19_seeds56789; & $py -m rl.run_ppo_seeds "$F\filled\final_B2_t20_seeds56789.json"; & $py "$F\final_chain.py" fill "$F\final_B3_rh_seeds56789.json" final_t20_seeds56789; & $py -m rl.run_ppo_seeds "$F\filled\final_B3_rh_seeds56789.json"
 ```
 
-On Linux the same commands work with `/` paths and `;`.
+On Linux, the same chain in bash. Seeds 5 to 9, for example (seeds 2 to 4 work the same way with the `A` plans):
+
+```text
+python -m rl.run_ppo_seeds ~/final/final_B0_t13_seeds56789.json
+python ~/final/final_chain.py fill ~/final/final_B1_t19_seeds56789.json final_t13_seeds56789
+python -m rl.run_ppo_seeds ~/final/filled/final_B1_t19_seeds56789.json
+python ~/final/final_chain.py fill ~/final/final_B2_t20_seeds56789.json final_t19_seeds56789
+python -m rl.run_ppo_seeds ~/final/filled/final_B2_t20_seeds56789.json
+python ~/final/final_chain.py fill ~/final/final_B3_rh_seeds56789.json final_t20_seeds56789
+python -m rl.run_ppo_seeds ~/final/filled/final_B3_rh_seeds56789.json
+```
 
 If a plan stops in the middle (crash, power), don't start it again: `python -m rl.run_ppo_seeds --continue runs/<that plan folder>` trains only the runs that did not finish, from the same start files, then run the remaining phases. Our seed 9 of phase 4 was redone this way after two power failures.
 
@@ -111,7 +157,7 @@ On a Linux GPU machine, from the repository root, with the copy in `~/final`:
 
 ```text
 unset LD_LIBRARY_PATH
-PY=~/venv/bin/python bash ~/final/run_nofilter.sh A B 2>&1 | tee ~/nofilter.log
+PY=.venv/bin/python bash ~/final/run_nofilter.sh A B 2>&1 | tee ~/nofilter.log
 ```
 
 `A` is seeds 0 to 4 and `B` seeds 5 to 9, each through its 4 phases, each phase filled from the one before. `A` alone gives 5 seeds. On a g4dn.2xlarge it took about 7 h per seed, about 70 h for both batches. `timing_test_nofilter.json` (about 8 minutes) measures the speed first: `python -m rl.run_ppo_seeds ~/final/timing_test_nofilter.json; python ~/final/final_chain.py speed timing_test_nofilter`.
@@ -159,7 +205,7 @@ Main arm, final models, filter on (mean of 10 seeds, win %):
 
 Seed 7 is weak against easy bots (24.5% against random, by timeouts), which pulls the easy levels down; the other 9 seeds win at least 82.5% at every level.
 
-Win % against 3 rule bots, per phase (mean of 10 seeds, the runner's eval): phase 1 0.4, phase 2 46.0, phase 3 82.5, phase 4 91.7.
+Win % against 3 rule bots, per phase (mean of 10 seeds, the runner's eval): phase 1 0.4, phase 2 46.0, phase 3 82.5, phase 4 91.7. Phases 2 and 3 train with the trap and were evaluated with it on. Phases 1 and 4 have no trap, so the final 91.7% is without it. Seeds 0 and 1 were also evaluated with the trap off: 2.0 and 57.5% after phase 2, 0 and 41.5% after phase 3 (`EXPERIMENTS.md`, rows of 2026-12-03 and 2026-12-05).
 
 Rule bot as the agent against 3 rule bots: 0.5% wins (77% timeouts).
 
