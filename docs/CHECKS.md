@@ -122,7 +122,7 @@ python experiments/checks/mixed_table.py --run runs/<t13 danger_filter seed 0 ru
 python experiments/checks/mixed_table.py --run runs/<t13 danger_filter seed 0 run> --table rule rule rule --games 60 --torch-seed 0
 ```
 
-**These start models are not in the release.** To repeat this you first have to train phase 1 ([REPRODUCE.md](REPRODUCE.md)), and a retrained model will give slightly different counts. We only kept the totals ([start_models.csv](figures/data/checks/start_models.csv)). The script here is a cleaned-up version of the one we used. We tested it on the released models, not on the t13 ones.
+**These start models are not in the release.** To repeat this you first have to train phase 1 ([REPRODUCE.md](REPRODUCE.md)), and a retrained model will give different counts. We only kept the totals ([start_models.csv](figures/data/checks/start_models.csv)). The script here is a cleaned-up version of the one we used. We tested it on the released models, not on the t13 ones.
 
 ## 6. Numbers from the training logs
 
@@ -189,4 +189,34 @@ python -m rl.eval_protocol --run runs/<phase 2 run> --levels rule --trap-bomb of
 - Trap off is new: 2,000 games at commit 725fa74 ([t19_trap_off_games.csv](figures/data/checks/t19_trap_off_games.csv)). Seeds 0 and 1 had the same test on 3 December, and all 400 games came out the same.
 - Trap on was not played again. Those are the evaluations we already had of the same models, on the same maps ([evals.csv](figures/data/evals.csv), phase 2).
 - With the trap on, seeds 0 and 1 won 241 of 400 games, 233 of them (97%) with a kill of their own ([t19_trap_on_games.csv](figures/data/checks/t19_trap_on_games.csv), the evaluations of 3 December).
-- **The phase 2 models are not in the release**, which only has the models after phase 4. They are on the laptop that trained them. Without them you first have to train phases 1 and 2 ([REPRODUCE.md](REPRODUCE.md)), and retrained models will give slightly different numbers.
+- **The phase 2 models are not in the release**, which only has the models after phase 4. They are on the laptop that trained them. Without them you first have to train phases 1 and 2 ([REPRODUCE.md](REPRODUCE.md)), and retrained models can give quite different numbers (section 10).
+
+## 10. t19 with one change removed
+
+t19 changed four things at once: the mixed table (1 rule bot and 2 noisy10), the trap, a bigger kill reward and a smaller timeout cost. On 27 and 28 December we trained it again without the table and again without the trap, four seeds each, with everything else the same. Two seeds of the unchanged t19 ran on the same machine as a control.
+
+Wins against three rule bots, 200 official games per seed, most likely action:
+
+| Version | Tested | Seed 0 | 1 | 2 | 3 | Learned |
+|---|---|---|---|---|---|---|
+| t19 unchanged (control) | trap on, as trained | 24.5 | 36 | | | 2 of 2 |
+| | trap off | 16 | 2 | | | |
+| Without the mixed table (3 rule bots instead) | trap on, as trained | 3.5 | 1 | 1 | 1.5 | **0 of 4** |
+| | trap off | 2.5 | 0.5 | 0 | 0 | |
+| Without the trap | trap off, as trained | 0.5 | 4 | 0 | 1 | **0 of 4** |
+| | trap on | 1.5 | 4 | 1 | 1 | |
+
+We fixed the rule before the runs started: a seed learned if it wins at least 20% as it was trained. Of the ten original t19 seeds nine pass (section 9, trap on).
+
+- **In our runs t19 needed both the table and the trap.** None of the eight runs without one of them got past 4%, with the trap on or off in the test.
+- **How sure is this?** Four failures out of four against nine of ten give p = 0.005 (one-sided Fisher test), but those ten ran on another machine. Against the two controls alone it is p = 0.07. More steps might also have helped.
+- **How much each one adds is unknown.** The control got 24.5% and 36%, while the same two seeds got 48.5% and 72% on the laptop. Same code, settings and start models, so a rerun of this phase can land far from the first run. The runs start to differ after the first training update on the GPU.
+- **The control still leans on the trap** at this point: seed 1 drops from 36% to 2% without it.
+- We did not test the kill reward and the timeout cost on their own. Every run had them.
+
+```
+python -m rl.run_ppo_seeds experiments/ppo/t19_ablation/t19abl_seed0.json
+python -m rl.eval_protocol --run runs/<run folder> --levels rule --trap-bomb off
+```
+
+The five plans are in `experiments/ppo/t19_ablation/`. They start from the phase 1 models, which are not in the release, so you first have to train phase 1 ([REPRODUCE.md](REPRODUCE.md)) and put its folder in `start_from`. `--trap-bomb on` switches the trap on for the runs trained without it. The runs trained at commit 725fa74 on an AWS g4dn.2xlarge (Tesla T4). Data: [t19_ablation_games.csv](figures/data/checks/t19_ablation_games.csv).

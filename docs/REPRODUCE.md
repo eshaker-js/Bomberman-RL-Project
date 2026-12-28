@@ -70,7 +70,7 @@ Machines: the main arm trained on a laptop (Windows 11, Intel i5-13500H, RTX 305
 
 On AWS's Deep Learning AMI, run `unset LD_LIBRARY_PATH` before training: the AMI points it at its own CUDA libraries, and torch then fails to load cuDNN.
 
-**Expect close, not identical, numbers.** GPU training is not bit-identical between runs, even with the same seed. What is exact: the evaluation games (seeds 1,000,000 to 1,000,199) and, for a given model, its evaluation result on any machine (the laptop and AWS evaluations of the same 10 no-filter models matched in every count).
+**Expect different numbers for single seeds.** GPU training is not bit-identical between runs, even with the same seed, and one phase can end far from the first run (section 7). What is exact: the evaluation games (seeds 1,000,000 to 1,000,199) and, for a given model, its evaluation result on any machine (the laptop and AWS evaluations of the same 10 no-filter models matched in every count).
 
 ## 2. The recipe
 
@@ -216,4 +216,4 @@ The 2 x 2 against 3 rule bots (10 seeds per cell, 2,000 games):
 | **trained with the filter** | 91.7% | 0.0% (99% self-kill within about 8 steps) |
 | **trained without the filter** | 0.0% (81% timeouts) | 0.05% (96% self-kill, about 1 kill per game) |
 
-A rerun should land close to these: per-seed numbers vary by a few points, so compare the 10-seed means and intervals, not single seeds.
+Compare the 10-seed means and intervals, not single seeds. We have not repeated the full recipe. When we repeated phase 2 for two seeds on another GPU, they got 24.5% and 36% against rule bots instead of 48.5% and 72% ([CHECKS.md](CHECKS.md), section 10).

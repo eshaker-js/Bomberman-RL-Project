@@ -322,6 +322,24 @@ def trap_after_phase_2():
     print(f"  trap on, seeds 0 and 1: {own} of {len(won)} wins include an own kill ({100 * own / len(won):.0f}%)")
 
 
+def t19_ablation():
+    title("t19 with one change removed, 3 rule bots, 200 official maps (learned = at least 20% as trained)")
+    games = defaultdict(list)
+    for row in read("checks/t19_ablation_games.csv"):
+        games[row["arm"], row["as_trained"], row["trap"]].append(row)
+    for (arm, as_trained, trap), rows in games.items():
+        rates = {}
+        for seed in sorted({row["model_seed"] for row in rows}):
+            part = [row for row in rows if row["model_seed"] == seed]
+            rates[seed] = 100 * wins(part) / len(part)
+        learned = f", {sum(r >= 20 for r in rates.values())} of {len(rates)} learned" if as_trained == "1" else ""
+        print(f"  {arm:8s} trap {trap:3s} {'as trained' if learned else 'switched  '}: "
+              f"{', '.join(f'seed {seed} {rate:g}%' for seed, rate in rates.items())}{learned}")
+    for label, learned, seeds in (("the ten original t19 seeds", 9, 10), ("the control", 2, 2)):
+        p = math.comb(seeds - learned + 4, 4) / math.comb(seeds + 4, 4)
+        print(f"  0 of 4 against {label} ({learned} of {seeds}): p = {p:.2g} (one-sided Fisher test)")
+
+
 if __name__ == "__main__":
     new_maps()
     final_games()
@@ -334,3 +352,4 @@ if __name__ == "__main__":
     comparisons()
     early_runs()
     trap_after_phase_2()
+    t19_ablation()
