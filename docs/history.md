@@ -8,7 +8,7 @@
 
 **Commits:** `179b533`, `b48264a`, `7430ce9`
 
-**Tests:** 38 targeted tests passed.
+**Tests:** All 948 tests passed on Windows with CUDA available. All five focused DQN configuration and control tests also passed with CUDA hidden. We moved the control plan out of the standard DQN config directory and made the archive comparison test validate a CPU copy of the configuration.
 
 ### Why DQN timed out against random bots
 
@@ -22,6 +22,8 @@ The 100 timeouts we sampled on Dec 20 pointed to a problem after combat. We repl
 ### What more training changed
 
 I also wanted the agent to finish with its usual highest-ranked moves. We took three D22 models and trained each for 3 million more steps on a schedule with random, noisy25 and rule bots. On the five-level development ladder, keeping the original reward (D23) gave **89.60%**. A bigger win reward gave 78.67% and the reward for getting closer to the open gate gave 85.07%.
+
+Both reward variants used the same opponent schedule as arm A (D23), which kept the original reward. Against rule bots, increasing the win reward to +10 resulted in 35 additional combat timeouts and 16 additional losses. The gate-distance reward could only provide guidance once the gate opened, and 11 of its 24 timeouts against random bots occurred before that happened, compared with 1 of 12 under the original reward.
 
 To see how much came from extra practice alone, we used the same budget and reward with a rounded version of the old opponent schedule. The win rate went from **57.07%** before training to **61.07%** on the old schedule. D23 beat it overall on all three seeds. Against rule bots alone, D23 gained only four wins over the starting models (111 to 115 out of 150), and two seeds won fewer games. We reused the same 50 maps for training checks and pilot selection. In the [official ten-seed comparison](DQN.md), PPO remains ahead, **90.65%** to D22's **58.15%**.
 

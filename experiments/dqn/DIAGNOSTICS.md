@@ -212,7 +212,7 @@ python experiments/dqn/dqn_random_moves_test.py --chance 0.10 --workers 8
 
 ## Old-schedule continuation control
 
-The [control plan](d22_control.json) uses the same three D22 starting
+The [control plan](mctgwod/d22_control.json) uses the same three D22 starting
 checkpoints, reward, fresh optimizer and replay, 3-million-transition budget
 and 30 evenly spaced stage starts with fresh environments as arm A. It uses
 the D22 opponent sequence from a cycle boundary, with each 499,712-transition stage rounded to

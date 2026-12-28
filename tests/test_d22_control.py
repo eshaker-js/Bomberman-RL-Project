@@ -1,5 +1,6 @@
 import json
 import unittest
+from dataclasses import replace
 from itertools import repeat
 
 from experiments.dqn.d22_control import REFERENCE, control_config, reference_games
@@ -14,7 +15,7 @@ class ControlTest(unittest.TestCase):
         for seed in range(3):
             model = read(REFERENCE / "experiment.json")["models"][str(seed)]
             cfg = control_config(seed, model)
-            dqn.check_config(cfg, seed)
+            dqn.check_config(replace(cfg, device="cpu"), seed)
             data = json.loads(json.dumps(dqn.config_to_dict(cfg)))
             data["opponents"] = "random"
             for i, stage in enumerate(data["stages"]):

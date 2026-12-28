@@ -21,7 +21,7 @@ from rl.config import Stage
 from rl.priority import keep_awake
 from rl.run_logging import dependency_versions, git_info, new_run_dir, utc_now, write_json
 
-PLAN = read(Path(__file__).with_suffix(".json"))
+PLAN = read(Path(__file__).with_name("mctgwod") / "d22_control.json")
 REFERENCE = Path("docs/figures/data/dqn_diagnostics") / PLAN["reference"]
 SEEDS = PLAN["training_seeds"]
 ARM = "old"
