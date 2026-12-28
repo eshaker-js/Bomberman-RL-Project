@@ -1,0 +1,26 @@
+% !TEX program = xelatex
+\documentclass[12pt]{article}
+\input{preamble}
+% set each paragraph one line shorter where the line breaker can do it cleanly
+\newcommand{\tightpar}{\looseness=-1 }
+\AddToHook{para/begin}{\tightpar}
+\AddToHook{env/figure/begin}{\let\tightpar\relax}
+\AddToHook{env/table/begin}{\let\tightpar\relax}
+\AddToHook{env/thebibliography/begin}{\let\tightpar\relax}
+\begin{document}
+\input{sections/titlepage}
+\input{sections/contents}
+\input{sections/01_intro}
+\input{sections/02_problem}
+\input{sections/03_env}
+\input{sections/04_method}
+\input{sections/05_experiments}
+\input{sections/06_results}
+\input{sections/07_discussion}
+\input{sections/08_limits}
+\input{sections/09_conclusion}
+\input{sections/10_appendix}
+\clearpage
+\bibliographystyle{report}
+{\setstretch{1.15}\providecommand{\URLprefix}{}\newcommand{\doi}[1]{\href{https://doi.org/#1}{\nolinkurl{#1}}}\phantomsection\addcontentsline{toc}{section}{References}\bibliography{references}}
+\end{document}

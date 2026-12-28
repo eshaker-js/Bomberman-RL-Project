@@ -1,0 +1,13 @@
+\begin{tabularx}{\linewidth}{X w{c}{17mm} w{c}{24mm} w{c}{17mm} w{c}{19mm} w{c}{27mm}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Trained agents (10 seeds)}} & \multicolumn{2}{c}{\textbf{For comparison}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+\textbf{Opponents (3 of)} & \textbf{PPO} & \textbf{PPO 95\% CI} & \textbf{DQN} & \textbf{Rule bot} & \makecell[b]{\textbf{Random moves}\\\textbf{+ filter}} \\
+\midrule
+random  & 86.0\% & 70.1 to 100 & 36.35\% & 100\% & 96\% \\
+noisy50 & 87.9\% & 75.0 to 100 & 42.4\% & 99\% & 96\% \\
+noisy25 & 92.2\% & 86.5 to 97.9 & 54.5\% & 97.5\% & 95.5\% \\
+noisy10 & 95.5\% & 93.6 to 97.4 & 80.0\% & 96\% & 84\% \\
+\rowcolor{soft}\textbf{rule} & \textbf{91.65\%} & 89.4 to 93.9 & \textbf{77.5\%} & \textbf{0.5\%} & \textbf{0\%} \\
+\bottomrule
+\end{tabularx}

@@ -1,0 +1,18 @@
+% experiments
+\begin{tabularx}{\linewidth}{@{}P{31mm}LP{42mm}P{29mm}@{}}
+\toprule
+\textbf{Experiment (seeds)} & \textbf{Why we ran it, what we changed} & \textbf{Result} & \textbf{What we did next} \\
+\midrule
+E2 (5) & It waits: waiting cost, survival bonus, more entropy, noisy25 opponents & Still waits & Kept the terms and the entropy \\[0.5pt]
+E2b (5) & Bombing not worth it: crate 0.02 to 0.2 & 1.2 to 2.6 crates, 17\% to 79\% self-kills & Kept 0.2 \\[0.5pt]
+Idle-bot curriculum; death \mns{}3 (2 each) & Trying bombs is punished at once: idle bots first. Then death \mns{}3, survival bonus 0.3 & Self-kills 71\%, then 35\%; 0\% wins & Kept both, added a filter \\[0.5pt]
+t13 (filter 5, map only 2) & It bombs unsafely: danger map with or without the filter, smaller updates in both & noisy10: 93.1\% with, 58.0\% without & Filter agent is phase 1 \\[0.5pt]
+Rule bots only (2); filter removed (5) & 0\% against rule bots; can it bomb without the filter? & Hides, 90\% timeouts; 2 of 5 seeds still bomb & Dropped both \\[0.5pt]
+Aggressive mix (5) & It hides: kill 1, win 3, step cost \mns{}0.003, alternating opponents & 0.1\%, 87\% timeouts & Kept, kill raised later \\[0.5pt]
+t17; t18 (2 each) & A timeout is almost free: cost \mns{}3, first with a bonus for threatening bombs, then without & 0.75\%, bonus farmed; 0.0\% & Dropped the bonus, cost cut to \mns{}1 \\[0.5pt]
+t19 (2) & It never wins, so it can't learn how: mixed line-up, trap, kill 3 & 48.5\%, 72.0\% (trap on) & Phase 2 \\[0.5pt]
+t20 (2) & Harder line-ups, or more time on the same one? & 92.5\%, 92.0\% against 80.0\%, 85.5\% (trap on) & Harder line-ups are phase 3 \\[0.5pt]
+t21; t22 (2 each) & More rule-bot stages? With or without the trap? & With: 91.0\%, 92.0\% (old schedule 91.0\%, 90.0\%). Without: 96.0\%, 94.5\% (92.0\%, 92.5\%) & More rule bots, no trap: phase 4 \\[0.5pt]
+t23 (2) & Is phase 3 needed? Skipped it & 90.5\%, 93.0\% & Kept phase 3 \\[0.5pt]
+\bottomrule
+\end{tabularx}

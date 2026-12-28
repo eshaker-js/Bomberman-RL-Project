@@ -1,0 +1,15 @@
+% One position, the danger map and what the filter allows
+\begin{tikzpicture}[x=3.5mm,y=3.5mm]
+  \newcommand{\bomb}[3]{\fill[ink] (#1,#2) circle (0.36);\node[font=\fontsize{7}{7}\selectfont\bfseries,text=white] at (#1,#2) {#3};}
+  \newcommand{\buff}[2]{\fill[wall] (#1,#2+.32) -- (#1+.32,#2) -- (#1,#2-.32) -- (#1-.32,#2) -- cycle;}
+  \newcommand{\me}[2]{\fill[accent,draw=white,line width=.6pt] (#1,#2) circle (0.42);\node[font=\fontsize{7}{7}\selectfont\bfseries,text=white] at (#1,#2) {A};}
+  \newcommand{\opp}[2]{\fill[white,draw=ink,line width=.8pt] (#1,#2) circle (0.38);\node[font=\fontsize{7}{7}\selectfont\bfseries,text=ink] at (#1,#2) {R};}
+  \newcommand{\yes}[2]{\fill[accent!25] (#1-.5,#2-.5) rectangle ++(1,1);\draw[->,accent,line width=1.4pt] (#1-.48,#2) -- (#1+.44,#2);}
+  \newcommand{\no}[2]{\draw[contrast,line width=1.6pt] (#1-.27,#2-.27) -- ++(.54,.54) (#1-.27,#2+.27) -- ++(.54,-.54);}
+  \input{figures/board_cells}
+  \begin{scope}[font=\figfont,anchor=base west,inner sep=0pt]
+    \node at (0,11.4) {\textbf{The board}};
+    \node at ([xshift=56mm]0,11.4) {\textbf{Danger map:} steps until fire};
+    \node at ([xshift=112mm]0,11.4) {\textbf{Filter:} only ``right'' is left};
+  \end{scope}
+\end{tikzpicture}

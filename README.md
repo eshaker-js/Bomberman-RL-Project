@@ -23,7 +23,7 @@ Where to find what:
 
 | Document | What it holds |
 | --- | --- |
-| [Final report (PDF)](docs/report/Learning_to_Win_at_Bomberman_Final_Report.pdf) | the whole project: problem, methods, results, discussion |
+| [Final report (PDF)](docs/report/Learning_to_Win_at_Bomberman_Final_Report.pdf) | the whole project: problem, methods, results, discussion. The LaTeX source is in [docs/report/latex](docs/report/latex/) |
 | [docs/REPRODUCE.md](docs/REPRODUCE.md) | how to train and evaluate the final PPO agents from scratch, and the numbers to expect |
 | [docs/MODELS.md](docs/MODELS.md) | download the trained PPO and DQN models (releases `ppo-final-v1` and `dqn-final-v1`), watch them and evaluate them |
 | [docs/DQN.md](docs/DQN.md) | the DQN agent and its comparison with PPO |

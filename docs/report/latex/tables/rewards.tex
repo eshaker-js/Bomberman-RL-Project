@@ -1,0 +1,15 @@
+% rewards
+\begin{tabularx}{\linewidth}{@{}Lw{c}{30mm}w{c}{34mm}w{c}{34mm}@{}}
+\toprule
+\textbf{Term} & \textbf{v0} & \textbf{Phase 1} & \textbf{Phases 2 to 4} \\
+\midrule
+win & +1 & +1 & +3 \\
+loss / draw & \mns{}1 / \mns{}0.5 & \mns{}3 / \mns{}3 & \mns{}3 / \mns{}3 \\
+timeout (800 steps) & 0 & 0 & \mns{}1 \\
+kill, per opponent & +0.3 & +0.3 & +3 \\
+crate & +0.02 & +0.2 & +0.2 \\
+own bomb survived & 0 & +0.3 & +0.3 \\
+per step & \mns{}0.001 & \mns{}0.001 & \mns{}0.003 \\
+wait / bump & 0 / \mns{}0.01 & \mns{}0.002 / \mns{}0.01 & \mns{}0.002 / \mns{}0.01 \\
+\bottomrule
+\end{tabularx}

@@ -1,0 +1,14 @@
+% Agent, filter and environment loop
+\begin{tikzpicture}
+  \node[box,minimum width=31mm,minimum height=14mm] (env) {\textbf{Game environment}\\11 $\times$ 11 board,\\3 scripted opponents};
+  \node[box,minimum width=31mm,minimum height=14mm,right=20mm of env] (obs) {\textbf{Observation}\\20 planes of the board\\+ 2 danger planes};
+  \node[box,minimum width=31mm,minimum height=14mm,right=16mm of obs] (net) {\textbf{Network}\\scores for 6 actions,\\value of the state};
+  \node[keybox,minimum width=31mm,minimum height=14mm,below=8.5mm of obs] (filter) {\textbf{Safety filter}\\escape check for\\each of the 6 actions};
+  \node[box,minimum width=31mm,minimum height=14mm,below=8.5mm of net] (pick) {\textbf{Choice}\\one of the\\allowed actions};
+  \draw[flow] (env) -- node[flowlab,above]{state $s_t$} (obs);
+  \draw[flow] (obs) -- (net);
+  \draw[flow] (net) -- node[flowlab,right]{scores} (pick);
+  \draw[flow] ($(env.south east)+(-5mm,0)$) |- node[flowlab,pos=0.76,above]{state $s_t$} (filter.west);
+  \draw[flow,draw=accent] (filter) -- node[flowlab,above]{mask} (pick);
+  \draw[flow] (pick.south) -- ++(0,-6mm) -| node[flowlab,pos=0.25,above]{action $a_t$\quad(the environment returns the reward $r_t$ for training)} ($(env.south)+(-4mm,0)$);
+\end{tikzpicture}

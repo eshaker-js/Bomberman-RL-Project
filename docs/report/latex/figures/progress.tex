@@ -1,0 +1,31 @@
+% Win rate after each main experiment
+\begin{tikzpicture}[x=0.88mm,y=1mm]
+  \newcommand{\rowg}[4]{% y, label, noisy10, rule
+    \node[anchor=east,font=\figfont] at (-2,#1) {#2};
+    \fill[wall!55] (0,#1+0.2) rectangle (#3,#1+2.4);\node[anchor=west,font=\fontsize{7}{7}\selectfont,text=mute,inner sep=.6pt,xshift=2pt,fill=white] at (#3,#1+1.4) {#3};
+    \fill[accent] (0,#1-2.4) rectangle (#4,#1-0.2);\node[anchor=west,font=\fontsize{7}{7}\selectfont\bfseries,text=ink,inner sep=.6pt,xshift=2pt,fill=white] at (#4,#1-1.4) {#4};}
+  \newcommand{\rowt}[5]{% with the trap on; #5 = trap off
+    \node[anchor=east,font=\figfont] at (-2,#1) {#2};
+    \path[draw=wall,line width=.6pt,pattern={Lines[angle=45,distance=2.2pt,line width=.8pt]},pattern color=wall] (0,#1+0.2) rectangle (#3,#1+2.4);\node[anchor=west,font=\fontsize{7}{7}\selectfont,text=mute,inner sep=.6pt,xshift=2pt,fill=white] at (#3,#1+1.4) {#3};
+    \path[draw=accent,line width=.7pt,pattern={Lines[angle=45,distance=2.2pt,line width=.8pt]},pattern color=accent] (0,#1-2.4) rectangle (#4,#1-0.2);
+    \node[anchor=west,font=\fontsize{7}{7}\selectfont\bfseries,text=ink,inner sep=.6pt,xshift=2pt,fill=white] at (#4,#1-1.4) {#4 \mdseries(trap off: #5)};}
+  \foreach \x in {0,25,50,75,100} {\draw[rule,line width=.4pt] (\x,3.5) -- (\x,-71.5);\node[font=\figfont,text=mute,anchor=north] at (\x,-71.5) {\x\%};}
+  \rowg{0}{Danger map only (t13)}{58}{0}
+  \rowg{-5.79}{Danger map + filter (t13)}{94.5}{0}
+  \rowg{-13.00}{Rule bots only}{59.3}{0}
+  \rowg{-18.79}{Filter removed}{66.2}{0}
+  \rowg{-24.60}{Aggressive mix}{93.9}{0.1}
+  \rowg{-30.39}{Timeout cost + bomb bonus (t17)}{90}{0.75}
+  \rowg{-36.20}{Timeout cost only (t18)}{58.3}{0}
+  \rowt{-41.99}{Mixed line-up + trap (t19)}{95.3}{60.3}{29.8}
+  \rowt{-49.19}{Harder line-ups (t20)}{96.3}{92.3}{20.8}
+  \rowg{-54.99}{Last phase, no trap (t22)}{96}{95.3}
+  \rowg{-62.19}{\textbf{Final run (10 seeds)}}{95.5}{91.65}
+  \rowg{-67.98}{Final run, no filter (10 seeds)}{6.6}{0.05}
+  \foreach \y in {-9.4,-45.6,-58.6} \draw[mute,line width=.4pt,dotted] (-57,\y) -- (112,\y);
+  \begin{scope}[yshift=8mm,font=\figfont,anchor=west]
+    \fill[wall!55] (-20,-1.2) rectangle ++(5,2.4);\node at (-14,0) {against 3 noisy10};
+    \fill[accent] (21,-1.2) rectangle ++(5,2.4);\node at (27,0) {against 3 rule bots};
+    \path[draw=accent,line width=.7pt,pattern={Lines[angle=45,distance=2.2pt,line width=.8pt]},pattern color=accent] (62,-1.2) rectangle ++(5,2.4);\node at (68,0) {hatched: trap on in the test};
+  \end{scope}
+\end{tikzpicture}

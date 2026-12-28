@@ -1,0 +1,2 @@
+# Builds with XeLaTeX when latexmk is called without an engine option.
+$pdf_mode = 5;

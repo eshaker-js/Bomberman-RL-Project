@@ -1,0 +1,11 @@
+% endings
+\begin{tabularx}{\linewidth}{@{}P{28.5mm}@{\hspace{2.5mm}}P{29mm}@{\hspace{5mm}}L@{\hspace{4mm}}P{30mm}@{\hspace{3mm}}P{23.5mm}@{}}
+\toprule
+\textbf{Experiment} & \textbf{Ending we wanted (reward)} & \textbf{Ending it found (reward)} & \textbf{The same two with \(\gamma = 0.99\)} & \textbf{Is the one it found better?} \\
+\midrule
+Pilot, v0 rewards & Play (\mns{}1.02) & Wait the whole game (\textbf{\mns{}0.80}) & \mns{}0.91 / \textbf{\mns{}0.10} & Yes \\
+Idle curriculum stage & Survive to the limit (\mns{}1.0) & Bomb 3 crates, die (\textbf{\mns{}0.46}) & \mns{}0.13 / \mns{}0.05 to \mns{}0.2 & Too close to call \\
+t17 & Hold out to the limit (\mns{}5.05) & Bomb near rule bots to the timeout (\textbf{+10.5}) & \mns{}0.3 / \textbf{+1.6} & Yes \\
+t18, from step 350 & Hold out to the limit (\mns{}5.2) & Die now (\mns{}3.0) & \textbf{\mns{}0.5} / \mns{}3.0 & \textbf{No, holding out is} \\
+\bottomrule
+\end{tabularx}
