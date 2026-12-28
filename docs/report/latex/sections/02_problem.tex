@@ -1,0 +1,48 @@
+\section{Problem formulation}\label{sec:problem}
+We model the game as an episodic, partially observable Markov decision process (POMDP) from the agent's seat; the three opponents are part of a stochastic environment. An episode ends on a win, loss or draw, or at 800 steps (a timeout). The rules were frozen on 22 November, so every PPO and DQN result is on the same game.
+
+
+\subsection{Dynamics}\label{sec:dynamics}
+Each step every living character chooses an action, moves are applied, bombs count down and due bombs explode together. The rules that shaped learning, and why we chose them:
+
+\begin{itemize}
+\item
+  \textbf{Win condition:} all three opponents dead, then the agent on the gate at the centre, which starts hidden under a crate. Winning should need both clearing the board and reaching a goal; dying together with the last opponent is a draw.
+\item
+  \textbf{Characters pass through each other,} so nobody can block a move.
+\item
+  \textbf{Bombs:} a cross, range 2 at the start, that walls and crates stop, with chain reactions. The fuse is 4 steps instead of the 9 we measured in the original game, so the reward for a bomb arrives sooner.
+\item
+  \textbf{Crates:} 18, placed at random from the game seed. A fixed map would be memorised, as our tabular agent did; a fixed count keeps difficulty equal.
+\item
+  \textbf{Power-ups:} 40\% of the destroyed crates drop one: more blast range (up to 5), one more bomb at a time (up to 3) or flames that burn longer.
+\item
+  \textbf{Step limit:} 800 steps, long enough to finish a real game but finite for a waiting agent.
+\end{itemize}
+
+
+\subsection{States and actions}\label{sec:states}
+The agent sees the whole board as 20 planes of 11~\(\times\)~11 cells scaled to {[}0, 1{]}: walls, crates, bomb timers and ranges, flames, characters, the gate, power-ups and each character's bomb levels. Planes read by a convolutional network let it generalise between boards it never saw exactly; a table could not (Section~\ref{sec:tabular}). We later added a \textbf{danger map} of two planes, how soon each cell burns and whether a bomb placed now leaves a way out, because most deaths were from the agent's own bombs (Section~\ref{sec:diagnosis}). There are six actions, \(A = \{\textup{up, down, left, right, wait, bomb}\}\); in state \(s\) the safety filter leaves only a subset \(A_{\mathrm{safe}}(s) \subseteq A\) (Section~\ref{sec:safety}).
+
+\textbf{What the agent does not see.} The engine's state is Markov, but the planes have no step counter, so the same board looks identical at step 10 and at step 790. Nor do the planes show who placed a bomb, although the rewards depend on it. This makes it a POMDP.
+
+
+\subsection{Rewards and objective}\label{sec:rewards}
+\suppressfloats[t]
+\begin{table}[tb]
+\caption{Reward terms: first version (v0), phase 1, and phases 2 to 4.}\label{tab:rewards}
+\tablestyle\centering
+\input{tables/rewards}
+\end{table}
+
+Each change in Table~\ref{tab:rewards} answered a failure in Section~\ref{sec:experiments}. The crate reward rose because at 0.02 bombing was never worth the risk, and death rose to \mns{}3 because the agent took a few crates and died (5.2). The survival bonus pays only for a bomb that broke something, so empty bombs cannot be farmed. The timeout cost and the larger kill and win came when the agent hid from rule bots (5.4): against rule bots a win needs kills, and with only three opponents kills cannot be farmed. We rejected a win-and-loss-only reward (without the filter a random agent never wins, so there is no signal), a reward for walking toward opponents, and a bonus for bombs placed near an opponent (tried and farmed, Section~\ref{sec:beating}). Stable-Baselines3 treats a step limit as ``the game goes on'' and bootstraps the last state's value, and our timeout cost nothing, so hiding until the limit was almost free. \citet{pardo2018} advise that a limit which is part of the task, like ours, should end the episode, so in phases 2 to 4 a timeout is a terminal state with a cost. They also say the agent should then see the time left, which ours does not.
+
+\textbf{Shaping changes the goal.} All terms except win, loss and draw are shaping, and not of the potential-based form that is guaranteed to keep the best policy the same \citep{ng1999}. One of our agents farmed a bonus (Section~\ref{sec:beating}), and without the filter it seems to trade its life for a kill (Section~\ref{sec:filter}), so we judge agents by wins.
+
+The agent maximises the expected discounted return, with \(\gamma\) = 0.99, the library default. A bomb pays off after 4 steps and is hardly discounted, a win 100 steps away still counts about 37\%, and a cost 450 steps away about 1\%, which matters in Section~\ref{sec:beating}:
+
+\begin{equation}
+J(\pi) = \mathbb{E}_{\pi}\left[ \sum_{t=0}^{T} \gamma^{t} r_{t} \right]
+\end{equation}
+
+Tabular Q-learning runs on a reduced problem: one player on a fixed map, ending when the first crate burns (+1) or the agent dies (\mns{}1), with \mns{}0.001 per step. Its state, the agent's cell, bomb and flames, is Markov without the board because the map cannot change before the first crate burns.

@@ -1,0 +1,17 @@
+\begingroup\hypersetup{linkcolor=ink}\setstretch{1.08}\setlength{\parskip}{0pt}
+\markboth{Contents}{Contents}
+\tableofcontents
+\endgroup
+\vfill
+% --- key results (extra approved by Basel); every number is also in the text ---
+\newcommand{\keynum}[3]{\begin{minipage}[t]{0.185\linewidth}\raggedright\setlength{\parskip}{0pt}%
+  {\setstretch{1}\fontsize{17}{20}\selectfont\bfseries\color{#1}#2\par}\vspace{2pt}{\setstretch{1}\fontsize{9}{11.5}\selectfont #3\par}\end{minipage}}
+\begin{tcolorbox}[enhanced,colback=soft,colframe=accent,boxrule=0pt,leftrule=2.5pt,arc=0pt,left=9pt,right=4pt,top=6pt,bottom=7pt]
+{\bfseries\color{accent}Key results: games won against 3 rule bots}\par\vspace{3pt}
+\keynum{accent}{91.65\%}{our PPO agent, 10 seeds (95\% CI over seeds 89.4 to 93.9)}\hfill
+\keynum{accent}{92.05\%}{the same agents on 200 new maps}\hfill
+\keynum{dqn}{77.5\%}{DQN on the same recipe (10 seeds)}\hfill
+\keynum{ink}{0.5\%}{the rule bot itself in the agent's seat}\hfill
+\keynum{contrast}{0 of 2,000}{same PPO agents with the filter off}
+\end{tcolorbox}
+\clearpage

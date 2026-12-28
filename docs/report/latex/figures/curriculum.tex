@@ -1,0 +1,27 @@
+% The 29M-step training recipe, one block per stage (stage list from experiments/ppo/final/*.json)
+\begin{tikzpicture}[x=5.35mm,y=1mm]
+  \definecolor{lA}{HTML}{E3E7EA}\definecolor{lB}{HTML}{BCD0E8}\definecolor{lC}{HTML}{7FA8D6}\definecolor{lD}{HTML}{1F5FA8}
+  \definecolor{lZ}{HTML}{FFFFFF}\definecolor{lE}{HTML}{4A82C2}
+  \newcommand{\stg}[4]{\path[fill=#3,draw=white,line width=0.9pt] (#1,0) rectangle ++(#2,8); \ifx&#4&\else\node[font=\figfont,text=ink] at (#1+#2/2,4) {#4};\fi}
+  % phase 1
+  \path[fill=lZ,draw=rule,line width=0.8pt] (0.03,0.25) rectangle (1.97,7.75);\node[font=\figfont] at (1,4) {\fontsize{8}{8}\selectfont idle};
+  \stg{2}{2}{lA}{\fontsize{8}{8}\selectfont noisy25}
+  \stg{4}{3}{lB}{\fontsize{8}{8}\selectfont noisy10}
+  % phase 2
+  \foreach \i in {0,...,5} {\stg{7+\i}{0.5}{lB}{} \stg{7.5+\i}{0.5}{lC}{}}
+  % phase 3
+  \foreach \i in {0,...,3} {\stg{13+\i}{0.5}{lB}{} \stg{13.5+\i}{0.5}{lE}{}}
+  \foreach \i in {0,...,3} {\stg{17+\i}{0.5}{lB}{} \stg{17.5+\i}{0.5}{lD}{}}
+  % phase 4
+  \foreach \i in {0,...,3} {\stg{21+2*\i}{0.5}{lB}{} \foreach \j in {1,2,3} {\stg{21+2*\i+0.5*\j}{0.5}{lD}{}}}
+  \foreach \x/\w/\n/\t in {0/7/Phase 1/Filter base,7/6/Phase 2/Learn to hunt,13/8/Phase 3/Harder line-ups,21/8/Phase 4/Final} {
+    \node[anchor=south west,font=\fontsize{8.3}{9}\selectfont,inner sep=0pt,align=left] at (\x+0.03,9.0) {\strut\textbf{\textcolor{accent}{\n}} \t};}
+  \foreach \x in {7,13,21} \draw[draw=mute,line width=0.6pt,dashed] (\x,-1) -- (\x,9);
+  \draw[draw=contrast,line width=1.6pt] (7.1,-3.2) -- node[fill=white,inner ysep=0pt,inner xsep=4pt,font=\figfont,text=ink]{trap on} (20.9,-3.2);
+  \draw[draw=accent,line width=1.6pt] (0,-7.4) -- node[fill=white,inner ysep=0pt,inner xsep=4pt,font=\figfont,text=ink]{safety filter on} (29,-7.4);
+  \foreach \x in {0,7,13,21,29} \node[font=\figfont,text=mute,anchor=north] at (\x,-9.6) {\x M};
+  \begin{scope}[yshift=-17.5mm]
+    \foreach \x/\c/\t in {0/lB/3 noisy10,4.9/lC/1 rule + 2 noisy10,12.2/lE/2 rule + 1 noisy10,19.5/lD/3 rule bots} {
+      \path[fill=\c] (\x,-1.6) rectangle ++(0.7,3.2); \node[anchor=west,font=\figfont,inner sep=2pt] at (\x+0.75,0) {\t};}
+  \end{scope}
+\end{tikzpicture}

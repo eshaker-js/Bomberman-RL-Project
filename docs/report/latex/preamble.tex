@@ -1,0 +1,117 @@
+% ---------------------------------------------------------------------------
+%  Layout required by the course: Arial 12, 1.5 line spacing, one-inch margins.
+%  Compile with XeLaTeX (Overleaf: Menu > Compiler > XeLaTeX).
+%  pdfLaTeX also works, but then the font is Helvetica instead of Arial.
+% ---------------------------------------------------------------------------
+\usepackage[letterpaper,margin=1in,headheight=15pt,headsep=14pt,footskip=30pt]{geometry}
+\usepackage{iftex,amsmath,amssymb}
+\ifpdftex
+  \usepackage[T1]{fontenc}
+  \usepackage[scaled=1.0]{helvet}
+  \renewcommand{\familydefault}{\sfdefault}
+  \usepackage[italic,symbolgreek]{mathastext}
+\else
+  \usepackage[no-math]{fontspec}
+  % 1. Arial files in the fonts/ folder, 2. an installed Arial, 3. free fonts with the same letter widths
+  \IfFileExists{fonts/arial.ttf}
+    {\setmainfont[Path=fonts/,BoldFont=arialbd.ttf,ItalicFont=ariali.ttf,BoldItalicFont=arialbi.ttf]{arial.ttf}}
+    {\IfFontExistsTF{Arial}{\setmainfont{Arial}}
+      {\IfFontExistsTF{Liberation Sans}{\setmainfont{Liberation Sans}}{\setmainfont{texgyreheros-regular.otf}[BoldFont=texgyreheros-bold.otf,ItalicFont=texgyreheros-italic.otf,BoldItalicFont=texgyreheros-bolditalic.otf]}}}
+  \renewcommand{\familydefault}{\rmdefault}
+  \usepackage[italic,selfgreek]{mathastext}
+\fi
+\usepackage[protrusion=true]{microtype}
+\usepackage{setspace}\onehalfspacing          % 12 pt text on an 18 pt baseline
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt plus 1.5pt minus 1pt}
+\emergencystretch=1.5em
+\clubpenalty=8000 \widowpenalty=8000
+
+% --- colours: one accent, one contrast, greys; teal is used only for DQN ----
+\usepackage[table]{xcolor}
+\definecolor{accent}{HTML}{1F5FA8}    % PPO / with the filter
+\definecolor{contrast}{HTML}{C9572A}  % without the filter / deaths / danger
+\definecolor{dqn}{HTML}{00907F}
+\definecolor{ink}{HTML}{22272B}
+\definecolor{mute}{HTML}{5D666E}
+\definecolor{rule}{HTML}{C9CFD4}
+\definecolor{soft}{HTML}{EEF3F9}      % light accent
+\definecolor{wall}{HTML}{8A939B}
+\definecolor{crate}{HTML}{C9A36B}
+
+% --- headings, header and footer ---------------------------------------------
+\usepackage{titlesec}
+\titleformat{\section}{\color{accent}\bfseries\fontsize{16}{19}\selectfont}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\color{ink}\bfseries\fontsize{13}{16}\selectfont}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{12pt plus 3pt minus 3pt}{3pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{1pt}
+\newcommand{\lead}[1]{\textbf{#1}\hspace{0.35em}}      % run-in heading
+\usepackage{fancyhdr}
+\AtBeginDocument{\setlength{\abovedisplayskip}{3pt plus 2pt}\setlength{\belowdisplayskip}{3pt plus 2pt}}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{rule}\hrule height \headrulewidth}}
+\fancyhead[L]{\footnotesize\color{mute}Learning to Win at Bomberman}
+\fancyhead[R]{\footnotesize\color{mute}\nouppercase{\rightmark}}
+\fancyfoot[C]{\footnotesize\color{mute}\thepage}
+\newcommand{\thissection}{}
+\renewcommand{\sectionmark}[1]{\gdef\thissection{#1}\markboth{#1}{#1}}
+\renewcommand{\subsectionmark}[1]{\expandafter\markboth\expandafter{\thissection}{\thissection}} % header names the section the page starts in
+
+% --- contents page -------------------------------------------------------------
+\usepackage[titles]{tocloft}
+\renewcommand{\cftsecfont}{\bfseries}\renewcommand{\cftsecpagefont}{\bfseries}
+\renewcommand{\cftsecleader}{\color{rule}\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsecleader}{\color{rule}\cftdotfill{\cftdotsep}}
+\renewcommand{\cftfigleader}{\color{rule}\cftdotfill{\cftdotsep}}
+\renewcommand{\cfttableader}{\color{rule}\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforesecskip}{4pt}
+\setcounter{tocdepth}{2}
+
+% --- lists, tables, captions ----------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.4em,itemsep=1.5pt,topsep=1pt,parsep=0pt}
+\setlist[itemize,1]{label=\textcolor{accent}{\footnotesize$\bullet$}}
+\usepackage{graphicx,booktabs,tabularx,array,multirow,makecell}
+\setlength{\heavyrulewidth}{0.9pt}\setlength{\lightrulewidth}{0.5pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\tablestyle}{\footnotesize\setstretch{1.0}\renewcommand{\arraystretch}{1.18}\setlength{\tabcolsep}{4.5pt}}
+\usepackage[font={small,stretch=1.05},labelfont={bf,color=accent},labelsep=period,justification=raggedright,singlelinecheck=false,skip=5pt]{caption}
+\usepackage{placeins}
+\setlength{\textfloatsep}{9pt plus 3pt minus 3pt}
+\setlength{\floatsep}{9pt plus 3pt minus 2pt}
+\setlength{\intextsep}{5pt plus 3pt minus 1pt}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.8}
+
+% --- drawings and charts ----------------------------------------------------------
+\usepackage{tikz,pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,patterns,patterns.meta,backgrounds}
+\usepgfplotslibrary{groupplots}
+\newcommand{\figfont}{\fontsize{9}{10.5}\selectfont}
+\pgfplotsset{report/.style={
+  axis line style={rule}, tick style={draw=none},
+  every axis label/.append style={font=\figfont,color=ink},
+  tick label style={font=\figfont,color=ink},
+  legend style={draw=none,fill=none,font=\figfont,legend cell align=left},
+  axis on top=false, /pgf/number format/assume math mode=true, clip mode=individual}}
+\tikzset{>={Stealth[length=5pt]},
+  box/.style={draw=rule,line width=0.8pt,rounded corners=2pt,fill=white,align=center,font=\figfont,inner sep=5pt},
+  keybox/.style={box,draw=accent,fill=soft},
+  flow/.style={->,line width=0.9pt,draw=mute},
+  flowlab/.style={font=\figfont,color=ink,align=center}}
+
+% --- coloured boxes ----------------------------------------------------------------
+\usepackage[breakable,skins]{tcolorbox}
+
+% --- references and links -----------------------------------------------------------
+\usepackage[round,authoryear]{natbib}
+\setlength{\bibsep}{3pt}\setlength{\bibhang}{1.4em}
+\usepackage{needspace}\usepackage{float}\AtBeginDocument{\thickmuskip=5mu plus 1mu\relax}\usepackage[hyphens]{url}\urlstyle{same}
+\usepackage[breaklinks,colorlinks,linkcolor=accent,citecolor=accent,urlcolor=accent,
+  pdftitle={Learning to Win at Bomberman},pdfauthor={Basel Swaid, Jan Salama, Joelle Meheshem}]{hyperref}
+
+% minus sign that follows the text weight
+\newcommand{\mns}{\ifmmode-\else\textminus\fi}

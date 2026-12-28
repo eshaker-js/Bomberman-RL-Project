@@ -1,0 +1,71 @@
+% Win rate during training (data/curve_*.dat)
+\begin{tikzpicture}
+\begin{groupplot}[report,group style={group size=4 by 1,horizontal sep=5mm,yticklabels at=edge left},
+  height=28mm,scale only axis,ymin=0,ymax=100,ytick={0,25,50,75,100},yticklabel={\pgfmathprintnumber{\tick}\%},
+  axis x line*=bottom,axis y line*=left,y axis line style={draw=none},ymajorgrids,grid style={rule,line width=.4pt},
+  xtick={0,2,4,6,8},title style={font=\figfont,align=left,anchor=south west,at={(0,1.02)}}]
+\nextgroupplot[width=30mm,xmin=0,xmax=7,title={\textbf{Phase 1}\\against noisy25}]
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s0]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s1]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s2]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s3]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s4]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s5]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s6]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s7]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s8]{data/curve_dqn_1.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s9]{data/curve_dqn_1.dat};
+  \addplot[dqn,line width=1.5pt] table[x=steps,y=mean]{data/curve_dqn_1.dat};
+  \addplot[accent,line width=1.5pt] table[x=steps,y=mean]{data/curve_ppo_1.dat};
+\nextgroupplot[width=26mm,xmin=0,xmax=6,title={\textbf{Phase 2}\\against rule bots}]
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s0]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s1]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s2]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s3]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s4]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s5]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s6]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s7]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s8]{data/curve_dqn_2.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s9]{data/curve_dqn_2.dat};
+  \addplot[dqn,line width=1.5pt] table[x=steps,y=mean]{data/curve_dqn_2.dat};
+  \addplot[accent,line width=1.5pt] table[x=steps,y=mean]{data/curve_ppo_2.dat};
+\nextgroupplot[width=35mm,xmin=0,xmax=8,title={\textbf{Phase 3}\\against rule bots}]
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s0]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s1]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s2]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s3]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s4]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s5]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s6]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s7]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s8]{data/curve_dqn_3.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s9]{data/curve_dqn_3.dat};
+  \addplot[dqn,line width=1.5pt] table[x=steps,y=mean]{data/curve_dqn_3.dat};
+  \addplot[accent,line width=1.5pt] table[x=steps,y=mean]{data/curve_ppo_3.dat};
+\nextgroupplot[width=35mm,xmin=0,xmax=8,title={\textbf{Phase 4}\\against rule bots}]
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s0]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s1]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s2]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s3]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s4]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s5]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s6]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s7]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s8]{data/curve_dqn_4.dat};
+  \addplot[dqn!30,line width=.5pt] table[x=steps,y=s9]{data/curve_dqn_4.dat};
+  \addplot[dqn,line width=1.5pt] table[x=steps,y=mean]{data/curve_dqn_4.dat};
+  \addplot[accent,line width=1.5pt] table[x=steps,y=mean]{data/curve_ppo_4.dat};
+\end{groupplot}
+\coordinate (mid) at ($(group c1r1.south west)!0.5!(group c4r1.south east)$);
+\node[font=\figfont,text=ink] at ([yshift=-8mm]mid) {million steps since the start of the phase};
+\coordinate (top) at ($(group c1r1.north west)!0.5!(group c4r1.north east)$);
+\begin{scope}[font=\figfont,text=ink,shift={([xshift=-42mm,yshift=15.5mm]top)}]
+  \draw[accent,line width=1.5pt] (0,0) -- (0.6,0) node[right]{PPO mean};
+  \draw[dqn,line width=1.5pt] (3,0) -- (3.6,0) node[right]{DQN mean};
+  \draw[dqn!40,line width=.7pt] (6,0) -- (6.6,0) node[right,text=ink]{single DQN seeds};
+\end{scope}
+  \path (current bounding box.south) ++(0,2.6mm) coordinate (cut);
+  \path let \p1=(cut),\p2=(current bounding box.north west),\p3=(current bounding box.east) in \pgfextra{\xdef\bbx{\x2}\xdef\bby{\y1}\xdef\bbX{\x3}\xdef\bbY{\y2}};
+  \pgfresetboundingbox\path[use as bounding box] (\bbx,\bby) rectangle (\bbX,\bbY);
+\end{tikzpicture}

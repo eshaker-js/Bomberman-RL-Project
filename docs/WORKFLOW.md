@@ -16,9 +16,9 @@ Every session on this project follows this file. It exists so that at the end of
 
 ## 2. While working
 
-- [ ] **Rule change?** (fuse, blast, movement, buffs, win conditions, rewards…) Update `RULES.md` **and** add or adjust a test for it in the same commit. Code, rules doc and tests must never disagree.
+- [ ] **Rule change?** (fuse, blast, movement, buffs, win conditions, rewards…) Update "The game" in `README.md` **and** add or adjust a test for it in the same commit. Code, README and tests must never disagree.
 - [ ] **Made a design decision?** (reward values, observation format, algorithm choice, hyperparameter ranges…) update the team (optional: see §5). The report's formulation and methodology sections are built from this file.
-- [ ] **Used external code** (a library, a snippet from a blog, a repo, a paper's implementation)? Add it to `CREDITS.md` with a link. The guideline forbids plagiarism; citing what you reused is how you stay clear of it.
+- [ ] **Used external code** (a library, a snippet from a blog, a repo, a paper's implementation)? Name it with a link in a comment where it is used and in your `docs/history.md` entry, and add it to the report's references. The guideline forbids plagiarism; citing what you reused is how you stay clear of it.
 
 ## 3. Before you push
 
@@ -46,7 +46,7 @@ Copy this block to the top of `docs/history.md` and fill it in. Write it yoursel
 ### How it works (only what the next person needs)
 - ...
 
-### Decisions I made (also added to DECISIONS.md)
+### Decisions I made (see §5)
 - ... / none
 
 ### AI-assisted parts

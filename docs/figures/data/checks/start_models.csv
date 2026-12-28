@@ -1,0 +1,4 @@
+table,trap,games,wins
+rule+noisy10+noisy10,off,240,15
+rule+noisy10+noisy10,on,240,21
+rule+rule+rule,off,120,1

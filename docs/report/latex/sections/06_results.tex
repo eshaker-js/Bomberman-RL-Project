@@ -1,0 +1,64 @@
+\needspace{9\baselineskip}
+\section{Final results}\label{sec:results}
+
+\subsection{The final agent}\label{sec:final}
+\suppressfloats[t]
+\begin{table}[tb]
+\caption{Win rates of the final agents (200 games per level and seed, 10 seeds of PPO and DQN). Intervals are over training seeds and cut at 100\%.}\label{tab:results}
+\tablestyle\centering
+\input{tables/results}
+\end{table}
+
+Every PPO seed wins 87.0\% to 96.0\% against rule bots, above our 70\% target (Table~\ref{tab:results}). The 8 seeds that played no part in the later choices average 90.75\% (95\% CI 88.3 to 93.2). On 200 new maps that nobody had used the ten agents win \textbf{92.05\%} (90.3 to 93.8), so we see no overfitting to the test maps.
+
+\textbf{Is the filter playing the game?} Not against rule bots: random moves with the filter never beat three of them, so hunting is learned. Against weaker bots they win 84\% to 96\%, more than our agent on three levels, because staying alive is usually enough there.
+
+The agent kills 1.93 of 3 rule bots per game, and about 97\% of its wins include its own kill (Figure~\ref{fig:screens}, left). Of its 122 deaths against rule bots, 71 came from an opponent's fresh bomb or a shared blast: the filter only expects opponent bombs placed on this step, so an opponent can still close an escape lane a step later. The lower means against weak bots come mostly from \textbf{seed 7}, which wins 87.5\% against rule bots but 24.5\% against random bots. In all its 151 timeouts there the bots were dead, in 134 the gate was open, and in 147 the agent stood still (Figure~\ref{fig:screens}, right): we always play the most likely action, and if that is ``wait'', nothing changes until step 800. When the same agent samples its moves it wins 200 of 200, so it knew the way.
+
+\begin{figure}[!tb]
+\centering
+\input{figures/screens}
+\caption{Left: the final agent (bottom row, right) has just cornered a rule bot (orange). Coloured cells will burn, red ones first, and a white X is a move the filter blocks. Right: seed 7 at step 400, all bots dead and the gate open since step 18. The brown squares are crates.}\label{fig:screens}
+\end{figure}
+
+
+\subsection{Phase by phase}\label{sec:phases}
+\begin{figure}[!tb]
+\centering
+\input{figures/phases}
+\caption{Win rate against 3 rule bots after each phase. With the filter: mean, 95\% CI and 10 seeds. Without: mean only. In the starred phases the filter agent was tested with the trap on.}\label{fig:phases}
+\end{figure}
+
+The mean rises from 0.4\% to 46.05\%, 82.45\% and 91.65\% over the phases (Figure~\ref{fig:phases}), and the standard deviation across seeds falls from 24.3 points after phase 2 to 3.2. Seed 4 was at 2\% after phase 2 and ended at 87\%: only more seeds could show that the recipe recovers seeds far behind midway. Against weak bots phase 4 scored lower (random: 92.6\% to 86.0\%).
+
+
+\subsection{With and without the safety filter}\label{sec:filter}
+\begin{figure}[!tb]
+\centering
+\input{figures/endings}
+\caption{How games against 3 rule bots ended for each combination of filter in training and at test time, 10 seeds~\(\times\)~200 games per row.}\label{fig:endings}
+\end{figure}
+
+\textbf{Trained with the filter, played without: 0 of 2,000 wins, and 0 of 10,000 over all five levels.} It dies by its own bomb in 99\% of games, after about 8 steps (Figure~\ref{fig:endings}). The mask sets the probability of a blocked move to zero in PPO's update too, so that move gets no gradient of its own \citep{huang2022}. Where the filter blocks something, 40\% of the ten networks' own first choices are blocked moves, no better than random (Table~\ref{tab:danger}). With the filter off, the agent survives only 16\% of the bombs it could have escaped (random moves: about 5\%). We believe it hardly learned to escape because it never had to.
+
+\textbf{Trained without the filter: 1 of 2,000 wins.} In the first 50,000 steps of each seed, against bots that never bomb, the ten agents lost 15,872 of 15,874 games, all to their own bombs. By 200,000 steps they had almost stopped bombing. In the later phases, where a kill paid +3, they bombed again and did learn to escape (95\%). But in 182 of 200 replayed games the agent died on the same step as a bot it killed. We believe the reward explains this: +3 and \mns{}3 cancel, and winning against rule bots was out of reach (20 wins in about a million training games). Killing and surviving would pay more, and we do not know why it did not learn that. With the filter added it mostly hides (81\% timeouts). Without the filter it still wins 35\% to 41\% against the three weakest levels.
+
+\begin{table}[!tb]
+\caption{What the networks learned about danger, against 3 rule bots (10 seeds each). Blocked is not always deadly, because the filter is cautious. Two numbers: one per agent's games.}\label{tab:danger}
+\tablestyle\centering
+\input{tables/danger}
+\end{table}
+
+\textbf{What this does not show.} This arm had no trap either, and the rewards and opponents were developed with the filter, so PPO might still learn the game without one.
+
+
+\subsection{PPO against DQN}\label{sec:dqn}
+\begin{figure}[!tb]
+\centering
+\input{figures/curves}
+\caption{In-training win rate of DQN (each seed and the mean) and PPO (mean) in each phase, 50 validation games per point.}\label{fig:curves}
+\end{figure}
+
+Against rule bots PPO beats DQN (77.5\%, 95\% CI 71.8 to 83.2; Welch's \(t = 5.2\), \(p = 0.0002\)), and seven of ten PPO seeds beat DQN's best seed, so PPO is our main algorithm. DQN is still above the 70\% target on 8 of 10 seeds. The gap is largest against weak bots (Section~\ref{sec:final}): all 1,273 of DQN's non-wins against random bots were timeouts. In each the bots were dead by step 46, and DQN ended up standing still or walking in a loop. With 10\% of its moves random (only allowed ones) after the last bot died it won 81.6\% on the same maps instead of 36.35\%; standing still with the same random moves won 18.2\%. So it was often stuck, like PPO's seed 7. The opponents mattered too: our recipe never includes random bots. In a pilot after the official runs (3 seeds, 3M more steps, 50 development maps), training against random, noisy25 and rule bots raised its wins against random bots from 32\% to 92\%, the old schedule only to 39\%. Against rule bots we saw no clear change. In training against rule bots DQN led in phase 2 and fell behind in phase 4 (Figure~\ref{fig:curves}).
+
+This comparison favours PPO. The rewards, opponents, filter and four settings were tuned on PPO, while DQN used its first settings. So the 14-point gap holds for this recipe only.

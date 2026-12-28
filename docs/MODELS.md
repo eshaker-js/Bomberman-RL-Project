@@ -137,7 +137,7 @@ Each win rate is based on 200 games against three bots of the named type.
 | Figure | Shows |
 |---|---|
 | `ppo_training_curves.png` | win rate during training over the 4 phases, 10 seeds, filter vs no filter |
-| `ppo_phase_progress.png` | win rate against 3 rule bots after each phase, both arms |
+| `ppo_phase_progress.png` | win rate against 3 rule bots after each phase, both arms. The main arm played phases 2 and 3 with the trap on, phases 1 and 4 without it |
 | `ppo_final_per_seed.png` | every final model against 3 rule bots, with the rule bot's own 0.5% |
 | `ppo_2x2.png` | how the games against rule bots ended, trained with or without the filter x played with or without it |
 | `ppo_ladder.png` | the final models on every ladder level, next to the rule bot playing the same games |

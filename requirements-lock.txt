@@ -1,0 +1,12 @@
+# The exact package versions of the final runs (Python 3.13.12, see docs/REPRODUCE.md).
+# requirements.txt has the looser minimums. Install these to match our setup:
+#   pip install -r requirements-lock.txt
+# For a GPU, install the CUDA build of torch 2.15.0 first (README, "Training on the GPU").
+pygame==2.6.1
+numpy==2.5.5
+gymnasium==1.4.0
+torch==2.15.0
+stable-baselines3==2.9.2
+sb3-contrib==2.9.2
+# Figures only; the runs did not record its version
+matplotlib>=3.8.0

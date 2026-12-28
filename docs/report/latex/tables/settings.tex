@@ -1,0 +1,14 @@
+% settings
+\begin{tabularx}{\linewidth}{@{}P{21mm}LL@{}}
+\toprule
+\textbf{Setting} & \textbf{PPO} & \textbf{DQN} \\
+\midrule
+Learning rate & \textbf{\boldmath\(1\times 10^{-4}\)} (was \(3\times 10^{-4}\)) & \(1\times 10^{-4}\) \\
+Batch size & \textbf{512} (was 256) & 256 \\
+Updates & \textbf{4 epochs} (was 10) per 2,048 steps & 1 batch per 16 steps, after 50,000 steps \\
+Exploration & entropy bonus \textbf{0.05} (was 0.01) & \(\epsilon\) 1 to 0.05 in phase 1, 0.2 to 0.05 at the start of each later phase \\
+Discount \(\gamma\) & 0.99 & 0.99 \\
+Algorithm & clip range 0.2, GAE \(\lambda\) 0.95, value weight 0.5, gradient cap 0.5 & replay 500,000, target copy every 40,000 steps, gradient cap 10 \\
+Network & 3 conv layers (32, 64, 64), 256 units, two heads of 64 & same conv layers and 256 units, one head of 256 \\
+\bottomrule
+\end{tabularx}
