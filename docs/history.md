@@ -2,6 +2,41 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-28 — DQN timeouts, random moves and more training
+
+**Author:** Jan Salama
+
+**Commits:** `179b533`, `b48264a`, `7430ce9`
+
+**Tests:** 38 targeted tests passed.
+
+### Why DQN timed out against random bots
+
+The 100 timeouts we sampled on Dec 20 pointed to a problem after combat. We replayed all 2,000 official random-bot games with the ten final DQN models (D22). In all 1,273 timeouts, the bots were dead by step 46 and the board repeated after combat. The gate opened in 898 of those games.
+
+### What we tried
+
+- On 50 development maps, taking a random allowed action 10% of the time helped against random bots (37.8% to 83.6%) and hurt against rule bots (75.2% to 62.2%). So we saved most of the random moves for after combat. With 1% during combat and 10% after, we won 83.2% and 79.8%. Reacting to detected loops gave fewer wins than this setup.
+- Fully random play with the safety filter won 98.2% against random bots and 0% against rule bots. Using DQN only during combat won 98.6% and 74.6%, respectively. To see whether DQN helped between random moves, we used the same random draws in two replays of the official random-bot games. DQN with 10% random moves after combat won **81.60%**, up from **36.35%** with its usual highest-ranked moves. Waiting when allowed between those random moves won **18.20%**. DQN's choices helped in this setup, and 361 timeouts still reached an open gate.
+
+### What more training changed
+
+I also wanted the agent to finish with its usual highest-ranked moves. We took three D22 models and trained each for 3 million more steps on a schedule with random, noisy25 and rule bots. On the five-level development ladder, keeping the original reward (D23) gave **89.60%**. A bigger win reward gave 78.67% and the reward for getting closer to the open gate gave 85.07%.
+
+To see how much came from extra practice alone, we used the same budget and reward with a rounded version of the old opponent schedule. The win rate went from **57.07%** before training to **61.07%** on the old schedule. D23 beat it overall on all three seeds. Against rule bots alone, D23 gained only four wins over the starting models (111 to 115 out of 150), and two seeds won fewer games. We reused the same 50 maps for training checks and pilot selection. In the [official ten-seed comparison](DQN.md), PPO remains ahead, **90.65%** to D22's **58.15%**.
+
+### How to check it
+
+The [experiment notes](../experiments/dqn/DIAGNOSTICS.md) have the saved results and reproduction commands. The ten final D22 models are now available from the [model release](MODELS.md#dqn-dqn_final-played-with-the-filter).
+
+### Final notes on the difference between PPO and DQN
+
+DQN is a value-based reinforcement learning algorithm that learns action values, Q(s, a), and derives its policy from them. PPO is a policy-based actor-critic algorithm that learns a policy directly, using a critic to estimate state values, V(s), and guide policy updates. Both picked their top allowed move in the official games. With equal weight for each level, random, noisy50 and noisy25 accounted for about 82% of the overall gap. We developed the training recipe around PPO. DQN reuses stored experience and PPO learns from fresh experience. How much that mattered here is unknown. On three development seeds, D23's new opponent schedule won 89.60% versus 61.07% on the matched old schedule, after 3 million extra steps with the same reward. Against rule bots, PPO still led officially, 91.65% to 77.50%. We ran DQN without a tuning sweep, so the comparison tells us how these setups performed.
+
+### AI-assisted parts
+
+Basel supplied the standing-still and model packaging scripts. Under my direction, Codex agents implemented and ran both follow-up controls, checked the results, prepared the docs, published the D22 models, pushed the changes and helped draft this entry.
+
 ## 2026-12-20 — DQN finished all 10 seeds and the comparison with PPO
 
 **Author:** Jan Salama
