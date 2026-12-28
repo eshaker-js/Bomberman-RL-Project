@@ -164,3 +164,108 @@ capped at 20 (also used when the gate is unreachable). The shaping term is
 `0.99 * next_potential - current_potential`. Terminations including the
 penalized timeout have zero next potential. All evaluations use the unshaped
 D22 environment. CUDA reruns can produce different weights.
+
+## Standing-still control
+
+The ten published D22 models played the 200 official random-bot maps
+1,000,000–1,000,199 in three evaluation modes with the cautious mask and trap
+off. The replay check matched the published outcome, length, kill count and
+crate count in all 2,000 normal games.
+
+| Mode | Post-combat actions | Wins | Timeouts | Timeouts with gate observed open |
+|---|---|---:|---:|---:|
+| Normal | Greedy DQN | 727 (36.35%) | 1,273 | 898 |
+| Nudge | 10% uniformly sampled allowed actions, otherwise greedy DQN | 1,632 (81.60%) | 368 | 361 |
+| Wait | 10% uniformly sampled allowed actions, otherwise WAIT if allowed | 364 (18.20%) | 1,636 | 793 |
+
+Nudge converted 926 baseline timeouts to wins and turned 21 baseline wins
+into timeouts (+45.25 percentage points). Nudge won 1,336 pairs that Wait
+timed out on, and Wait won 68 that Nudge timed out on (+63.40 points for
+Nudge). The two modes use the same selection and timing draws for each map
+after combat. Once trajectories diverge, the mask can turn the same draw
+into different actions. On unscheduled steps, Wait uses the same sampled
+allowed action if WAIT is masked out. The saved random-move count includes
+scheduled triggers only.
+
+In all 1,273 normal timeouts, the last opponent died by step 46 (range 7–46,
+median 14). In each game, the observed post-combat board state repeated
+exactly when comparing state without its step counter and event list. The
+first repeated state recurred after one step in 981 games, after two steps
+in 87 games, and after 10–42 steps in the remaining 205. Gate-open status was
+observed during agent decisions. Nudge's advantage over Wait supports a
+contribution from the network's actions under this intervention. The gain over
+Normal is consistent with occasional random moves disrupting repeated behavior.
+The 361 remaining open-gate timeouts show how often this intervention still
+failed after the gate was available. These observations are specific to this
+intervention and the fixed official random-bot maps.
+
+The [settings](../../docs/figures/data/dqn/random_moves/settings.json),
+[summary](../../docs/figures/data/dqn/random_moves/summary.csv) and
+[6,000 per-game rows](../../docs/figures/data/dqn/random_moves/games.csv)
+use the same ten D22 checkpoints as the official comparison. Run from the
+repository root with the models in their original folders or under
+`runs/dqn_final/` from the release.
+
+```text
+python experiments/dqn/dqn_random_moves_test.py --chance 0.10 --workers 8
+```
+
+## Old-schedule continuation control
+
+The [control plan](d22_control.json) uses the same three D22 starting
+checkpoints, reward, fresh optimizer and replay, 3-million-transition budget
+and 30 evenly spaced stage starts with fresh environments as arm A. It uses
+the D22 opponent sequence from a cycle boundary, with each 499,712-transition stage rounded to
+five 100,000-transition blocks. The sequence is 5 noisy10 blocks, 15 rule
+blocks, 5 noisy10 blocks and 5 rule blocks. This yields 1,000,000 noisy10 and
+2,000,000 rule transitions. An exact 3-million-transition prefix would contain
+999,424 noisy10 and 2,000,576 rule transitions. Rounding changes 2,880
+opponent assignments across the three switches and keeps the reset schedule
+and initial environment seeds aligned with A.
+
+Both continuations are evaluated against the same opponents on maps
+2,000,000–2,000,049. The control played 750 new games and paired them against
+the 750 archived games for each reference arm. The five opponent levels have
+equal weight in the overall column.
+
+| Arm | Random | Noisy50 | Noisy25 | Noisy10 | Rule | Overall |
+|---|---:|---:|---:|---:|---:|---:|
+| D22, before extra training | 32.00% | 42.00% | 55.33% | 82.00% | 74.00% | 57.07% (428/750) |
+| Continuation on old schedule | 38.67% | 46.67% | 65.33% | 86.00% | 68.67% | 61.07% (458/750) |
+| A (D23), continuation on new schedule | 92.00% | 92.00% | 95.33% | 92.00% | 76.67% | 89.60% (672/750) |
+
+| Seed | D22 wins | Old-schedule wins | D23 wins | Old vs D22 gains/losses | D23 vs old gains/losses | D23 vs old Δ (pp) |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 | 172/250 | 166/250 | 212/250 | 36/42 | 70/24 | +18.40 |
+| 1 | 131/250 | 125/250 | 226/250 | 44/50 | 112/11 | +40.40 |
+| 2 | 125/250 | 167/250 | 234/250 | 68/26 | 75/8 | +26.80 |
+| **Total** | **428/750** | **458/750** | **672/750** | **148/118** | **257/43** | **+28.53** |
+
+Against rule bots only, D22, old schedule and D23 won 36, 40 and 34 of
+50 games on seed 0, 43, 26 and 41 on seed 1, and 32, 37 and 40 on seed 2.
+D23 gained 32 wins and lost 20 against the old-schedule control
+(+8.00 percentage points), with seed deltas of −12, +30 and +6 points.
+
+Extra training on the old sequence gained 4.00 percentage points overall
+versus D22, with one seed improving and two regressing. D23 outscored the
+old schedule overall on all three seeds. Its largest gains were on random
+(+53.33 points) and noisy50 (+45.33 points). This supports a substantial
+schedule effect at the matched budget. The comparison changes opponent
+mixture and order together. The estimate applies to the three starting
+checkpoints, the rounded D22 opponent sequence with A's reset schedule, and
+the reused development maps.
+
+The [archive](../../docs/figures/data/dqn_diagnostics/d22_control/) includes
+the resolved configs and validation data. See the
+[final games](../../docs/figures/data/dqn_diagnostics/d22_control/final/games.csv),
+[aggregate pairs](../../docs/figures/data/dqn_diagnostics/d22_control/final/paired.csv)
+and [per-seed pairs](../../docs/figures/data/dqn_diagnostics/d22_control/final/paired_per_seed.csv).
+The CSVs give the last comparison as old schedule versus A.
+
+Run from the repository root with the indexed D22 model folders under `runs/`,
+using the same CUDA setup as Experiment 6. The runner reads the archived A
+configs and compares against the archived D22 and A games.
+
+```text
+python -m experiments.dqn.d22_control
+```

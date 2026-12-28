@@ -1,0 +1,124 @@
+{
+  "git": {
+    "commit": "b48264abc693898b6a52d3fff3ca2f92874044ae",
+    "dirty": true
+  },
+  "inputs": {
+    "epsilon": 0,
+    "evaluation_device": "cpu",
+    "levels": [
+      "random",
+      "noisy50",
+      "noisy25",
+      "noisy10",
+      "rule"
+    ],
+    "map_seeds": [
+      2000000,
+      2000001,
+      2000002,
+      2000003,
+      2000004,
+      2000005,
+      2000006,
+      2000007,
+      2000008,
+      2000009,
+      2000010,
+      2000011,
+      2000012,
+      2000013,
+      2000014,
+      2000015,
+      2000016,
+      2000017,
+      2000018,
+      2000019,
+      2000020,
+      2000021,
+      2000022,
+      2000023,
+      2000024,
+      2000025,
+      2000026,
+      2000027,
+      2000028,
+      2000029,
+      2000030,
+      2000031,
+      2000032,
+      2000033,
+      2000034,
+      2000035,
+      2000036,
+      2000037,
+      2000038,
+      2000039,
+      2000040,
+      2000041,
+      2000042,
+      2000043,
+      2000044,
+      2000045,
+      2000046,
+      2000047,
+      2000048,
+      2000049
+    ],
+    "models": {
+      "0": {
+        "path": "runs/20261213-185947-222246_dqn_seed0/model.pt",
+        "sha256": "2ffcc6a8e2bcc376c31b59a0e54ae3bfdf09d34c00154a84a801e8db5d460557"
+      },
+      "1": {
+        "path": "runs/20261214-051611-420209_dqn_seed1/model.pt",
+        "sha256": "0f5c32111ef7942f6c414b5486d7ddd3fde0e0e3c2e5499aa9cdcaa57819cef9"
+      },
+      "2": {
+        "path": "runs/20261215-050327-379009_dqn_seed2/model.pt",
+        "sha256": "78893482483aa5aaaf877c1ac88ff0636ffa070dc1d5a019ce8da28f712e5a7c"
+      }
+    },
+    "plan": {
+      "description": "D22 opponent sequence with matched resets and rounded stages. Continue at a cycle boundary. Round each 499712-step D22 stage to five 100000-step arm A stages, retaining A's environment restarts and stage seeds. The exact 3M prefix has 999424 noisy10 and 2000576 rule transitions. Rounding changes 2880 opponent labels at the three switches (288 + 1152 + 1440), yielding 1M noisy10 and 2M rule.",
+      "reference": "exp06_mctgwod",
+      "stage_steps": 100000,
+      "stages": [
+        [
+          "noisy10",
+          5
+        ],
+        [
+          "rule",
+          15
+        ],
+        [
+          "noisy10",
+          5
+        ],
+        [
+          "rule",
+          5
+        ]
+      ],
+      "training_seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "reference": "docs/figures/data/dqn_diagnostics/exp06_mctgwod/final/games.csv",
+    "reference_sha256": "e3d0f350f803261cb04d9786da4a064bf9770420bdbe215a86c0b0fb1e45ea8c"
+  },
+  "started": "2026-12-28T12:12:17+00:00",
+  "versions": {
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "pygame": "2.6.1",
+    "python": "3.13.2",
+    "sb3-contrib": "2.9.2",
+    "stable-baselines3": "2.9.2",
+    "torch": "2.15.0+cu132"
+  }
+}

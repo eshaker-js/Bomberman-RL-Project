@@ -20,7 +20,8 @@ def atomic(path, data):
     tmp.replace(path)
 
 
-def diagnostics(folder, seed, arm, summary):
+def diagnostics(folder, seed, arm, summary, *,
+                mix=(("random",1_200_000), ("noisy25",600_000), ("rule",1_200_000))):
     data = rows(folder/"shaping.csv")
     def total(field):
         return sum(float(r[field]) for r in data)
@@ -33,7 +34,7 @@ def diagnostics(folder, seed, arm, summary):
             [(i, l) for i in range(500_000, 3_000_001, 500_000) for l in ("random", "rule")]
             or len(rows(folder/"eval_games.csv")) != 600):
         raise RuntimeError(f"Missing training or validation records in {folder}")
-    for level, target in (("random",1_200_000), ("noisy25",600_000), ("rule",1_200_000)):
+    for level, target in mix:
         if sum(int(r["transitions"]) for r in data if r["opponents"] == level) != target:
             raise RuntimeError(f"Training mix mismatch: {level}")
     return dict(training_seed=seed, arm=arm, transitions=int(n), episodes=int(episodes),

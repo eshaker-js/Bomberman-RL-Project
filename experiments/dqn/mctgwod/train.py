@@ -168,8 +168,9 @@ def verify_start(trainer, record):
         raise RuntimeError("Invalid CUDA continuation")
 
 
-def branch(folder, seed, arm, model, smoke=False):
-    cfg = config(seed, arm, model["path"], smoke)
+def branch(folder, seed, arm, model, smoke=False, *, cfg=None):
+    if cfg is None:
+        cfg = config(seed, arm, model["path"], smoke)
     runtime = dqn.apply_runtime(cfg)
     dqn.check_config(cfg, seed)
     record = dqn.inspect_init_model(cfg)

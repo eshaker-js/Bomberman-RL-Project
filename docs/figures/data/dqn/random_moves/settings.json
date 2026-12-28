@@ -1,0 +1,34 @@
+{
+  "models": {
+    "seed0": "runs/20261213-185947-222246_dqn_seed0",
+    "seed1": "runs/20261214-051611-420209_dqn_seed1",
+    "seed2": "runs/20261215-050327-379009_dqn_seed2",
+    "seed3": "runs/20261215-122839-061238_dqn_seed3",
+    "seed4": "runs/20261215-205221-719432_dqn_seed4",
+    "seed5": "runs/20261216-132427-811578_dqn_seed5",
+    "seed6": "runs/20261217-144804-252491_dqn_seed6",
+    "seed7": "runs/20261219-075513-960951_dqn_seed7",
+    "seed8": "runs/20261219-200851-916653_dqn_seed8",
+    "seed9": "runs/20261220-021513-706967_dqn_seed9"
+  },
+  "modes": [
+    "normal",
+    "nudge",
+    "wait"
+  ],
+  "level": "random",
+  "maps": [
+    1000000,
+    1000199
+  ],
+  "chance": 0.1,
+  "noise_seed": 0,
+  "workers": 8,
+  "git": {
+    "commit": "179b533860bbd79ca7a3dd4600b20816ffad7577",
+    "dirty": true
+  },
+  "run": "20261228-134805_dqn-random-moves",
+  "script_sha256_at_launch": "c78793827cb1457e5f972c63ea55b075e05e5c05bbb942b6ba413e16d5fe81e5",
+  "check": "Check passed: every normal game matches the published one (outcome, length, kills, crates)."
+}

@@ -1,0 +1,7 @@
+{
+  "reference": "exp06_mctgwod",
+  "training_seeds": [0, 1, 2],
+  "stage_steps": 100000,
+  "stages": [["noisy10", 5], ["rule", 15], ["noisy10", 5], ["rule", 5]],
+  "description": "D22 opponent sequence with matched resets and rounded stages. Continue at a cycle boundary. Round each 499712-step D22 stage to five 100000-step arm A stages, retaining A's environment restarts and stage seeds. The exact 3M prefix has 999424 noisy10 and 2000576 rule transitions. Rounding changes 2880 opponent labels at the three switches (288 + 1152 + 1440), yielding 1M noisy10 and 2M rule."
+}

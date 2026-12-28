@@ -61,13 +61,13 @@ def play_chunk(args):
     return [dict(arm=arm, training_seed=seed, **r) for r in evaluate(policy, cfg, level, maps)]
 
 
-def compare(out, games):
-    expected = {(a, s, l, m) for a in ARMS for s in range(3) for l in LEVELS for m in MAPS}
+def compare(out, games, *, arms=ARMS):
+    expected = {(a, s, l, m) for a in arms for s in range(3) for l in LEVELS for m in MAPS}
     index = {(r["arm"], r["training_seed"], r["level"], r["seed"]): r for r in games}
     if len(games) != len(expected) or index.keys() != expected:
         raise ValueError("Final ladder has missing or duplicate pairs")
     rows, pairs, aggregate = [], [], []
-    for arm in ARMS:
+    for arm in arms:
         for level in (*LEVELS, "overall"):
             group = []
             for s in range(3):
@@ -105,7 +105,7 @@ def compare(out, games):
     save(out, "paired.csv", pooled)
     table = [dict(arm=a, statistic=stat, **{
         r["level"]: round(100*r[stat], 4) for r in aggregate if r["arm"] == a and r["metric"] == "win_rate"})
-             for a in ARMS for stat in ("mean", "sd")]
+             for a in arms for stat in ("mean", "sd")]
     save(out, "ladder_pct.csv", table)
 
 
