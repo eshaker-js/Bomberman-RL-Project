@@ -1,0 +1,10 @@
+{
+  "branch_wall_s": 19772.0,
+  "elapsed_s": 20324.0,
+  "final_games": 3000,
+  "finished": "2026-12-28T03:37:32+00:00",
+  "started": "2026-12-27T21:58:48+00:00",
+  "training_s": 16605.1,
+  "transitions": 27000000,
+  "validation_games": 5400
+}

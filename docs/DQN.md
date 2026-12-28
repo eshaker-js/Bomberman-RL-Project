@@ -23,7 +23,7 @@ Each row uses the final D22 model, including seeds whose intermediate checkpoint
 
 The 95% Student t interval for the mean rule-bot win rate across ten training seeds is **71.8–83.2%** for DQN and **89.4–93.9%** for PPO (9 degrees of freedom). The same 200 evaluation seeds recur across models. The unit for these intervals is the trained model. [Basel's PPO data](figures/data/evals.csv) give 91.65% and 90.65% before rounding to 91.7% and 90.7%.
 
-**Where DQN lost games.** Against random bots, all 1,273 non-wins were timeouts. Against rule bots, DQN had 219 timeouts, 225 losses and 6 draws. It averaged 0.036 kills per game against random bots and 1.70 against rule bots. Those counts identify a problem finishing games against weak opponents. They do not establish whether waiting, repeated moves or something else caused the timeouts. Seed 5 reached 80% against random bots while seed 6 reached 9.5%. Both count in the mean.
+**Where DQN lost games.** Against random bots, all 1,273 non-wins were timeouts. Against rule bots, DQN had 219 timeouts, 225 losses and 6 draws. It averaged 0.036 kills per game against random bots and 1.70 against rule bots. The [December 20 replay notes](history.md) report that in 100 randomly sampled timeouts, all three opponents were dead by step 46 and the gate was open in 70 games. DQN stayed in place or repeated moves until the step limit. The notes preserve one example (DQN seed 0, map 1,000,025) and do not record the full sample or the sampling seed. Seed 5 reached 80% against random bots while seed 6 reached 9.5%. Both count in the mean.
 
 ## How to check the numbers
 
@@ -35,7 +35,7 @@ From the repository root, run `python experiments/dqn/report.py`. It checks the 
 
 ## Comparison checklist
 
-The [December 9 agreement](history.md) fixes the judging and seed count. The [checklist](../dqn_fair_comparison_checklist.md) leaves training choices open. Jan's December 16 entry marked the starting recipe and fixed settings provisional. Basel's handoff then explicitly asked to finish seeds 5–9 unchanged.
+The [December 9 agreement](history.md) fixes the judging and seed count and leaves training choices open. Jan's December 16 entry marked the starting recipe and fixed settings provisional. Basel's handoff then explicitly asked to finish seeds 5–9 unchanged.
 
 | Item | Evidence and choices |
 |---|---|
@@ -89,6 +89,14 @@ The [four JSON plans](../experiments/dqn/) give all rewards and stage lengths. D
 
 Two noisy10 repeats at eight environments gave 1,175 and 1,125 t/s in process versus 1,596 and 1,596 in subprocesses. Eight workers preserve the reference environment count and fit the phase budgets. Twelve were faster in the benchmark but do not divide all the phase lengths evenly.
 
+### Development experiments after D22
+
+The [development record](../experiments/dqn/DIAGNOSTICS.md) reports five inference-time experiments on maps 2,000,000–2,000,049. On those maps, greedy DQN won 37.8% against random bots and 75.2% against rule bots. Uniform masked random play won 98.2% against random bots and 0% against rule bots. Using the network during combat and switching to uniform masked actions once the opponents died won 98.6% and 74.6%, respectively. This control shows that on these development maps, the filter and random actions can often finish games against weak bots.
+
+Experiment 6 started three continuations from each of D22 seeds 0–2. D23 refers to arm A, which kept the D22 reward and used 3 million extra transitions on a schedule that included random, noisy25 and rule bots. On the same 150 development rule-bot games per arm, D22 won 111 (74.0%) and D23 won 115 (76.7%). D23 gained 25 wins and lost 21, and two of three seeds won fewer games. On the five-level development ladder, D22 averaged 57.07%, D23 averaged 89.60%, a +10 win reward averaged 78.67%, and gate-distance shaping averaged 85.07%. Both reward variants trailed arm A. See [all variants and paired results](../experiments/dqn/DIAGNOSTICS.md#experiment-6-three-seed-continuation).
+
+The team used maps 2,000,000–2,000,049 for development validation and pilot selection, and evaluated the final ten D22 models under the official protocol on maps 1,000,000–1,000,199. The three-seed comparison measures the joint effect of extra training and the changed opponent schedule. Its estimates are exploratory.
+
 ## Reproduction and handoff
 
 Use the repository root and the dependencies above. Replace `<s>` with the same seed (0–9) on all four lines. Replace each directory placeholder with the folder printed by that phase. Each phase starts from the previous phase's **final** file.
@@ -103,4 +111,4 @@ python -m ui --agent <D22> --eval-game 0 --scale 2
 python -m ui --agent runs/ppo_final/filter/seed0 --agent2 <D22> --eval-game 0 --scale 2
 ```
 
-The [PPO models](MODELS.md) are available separately. Jan's local `DQN-seeds-0-9.zip` contains all 40 phase models, configs, metadata, progress and validation CSVs, the ten official evaluation folders and a SHA-256 manifest. Extract into an empty directory to preserve existing runs. Use the D22 folder from the run index under the extracted `runs/` to evaluate or watch a model. Intermediate checkpoints and replay buffers are excluded. The archive has not been published. The CSVs in this repository suffice to reproduce the comparison and chart.
+The ten final D22 models are available on the [dqn-final-v1 release](https://github.com/eshaker-js/Bomberman-RL-Project/releases/tag/dqn-final-v1). See [MODELS.md](MODELS.md#dqn-dqn_final-played-with-the-filter) for the download and per-seed hashes. Extract the archive under `runs/` and use `runs/dqn_final/seed<N>/` as `<D22>` to evaluate or watch a model. The release includes the final phase's configs, metadata and validation curves. The CSVs in this repository suffice to reproduce the comparison and chart.

@@ -1,0 +1,112 @@
+{
+  "A": "D22 reward",
+  "B": "D22 with win +10",
+  "C": "D22 with MCTGWOD",
+  "budget": 3000000,
+  "free_bytes": 200275398656,
+  "git": {
+    "commit": "179b533860bbd79ca7a3dd4600b20816ffad7577",
+    "dirty": true
+  },
+  "instrumentation": "Base reward includes B's victory bonus. Progress reward terms are base terms; episode returns include shaping. Eligible counts use source state. Entries count transitions into eligible nonterminal states. Open fraction among completed episodes includes terminal openings. BFS timings are summed worker elapsed ns.",
+  "models": {
+    "0": {
+      "path": "runs/20261213-185947-222246_dqn_seed0/model.pt",
+      "sha256": "2ffcc6a8e2bcc376c31b59a0e54ae3bfdf09d34c00154a84a801e8db5d460557"
+    },
+    "1": {
+      "path": "runs/20261214-051611-420209_dqn_seed1/model.pt",
+      "sha256": "0f5c32111ef7942f6c414b5486d7ddd3fde0e0e3c2e5499aa9cdcaa57819cef9"
+    },
+    "2": {
+      "path": "runs/20261215-050327-379009_dqn_seed2/model.pt",
+      "sha256": "78893482483aa5aaaf877c1ac88ff0636ffa070dc1d5a019ce8da28f712e5a7c"
+    }
+  },
+  "movement": "Four neighbors. Empty cells only. Bombs block entry but allow departure. Flames are walkable hazards. Buffs and characters do not block movement.",
+  "order": [
+    [
+      0,
+      "A"
+    ],
+    [
+      0,
+      "B"
+    ],
+    [
+      0,
+      "C"
+    ],
+    [
+      1,
+      "A"
+    ],
+    [
+      1,
+      "B"
+    ],
+    [
+      1,
+      "C"
+    ],
+    [
+      2,
+      "A"
+    ],
+    [
+      2,
+      "B"
+    ],
+    [
+      2,
+      "C"
+    ]
+  ],
+  "potential": "-0.05 * min(20, BFS distance); 20 if no path. Zero until all opponents are dead and gate open, zero on termination including penalized timeout. DQN gamma * next potential minus current. Pure truncations bootstrap.",
+  "smoke": "runs/diagnostics/20261227-215720-941470_mctgwod-smoke_seed0",
+  "stage_length": 100000,
+  "stages": [
+    "random",
+    "rule",
+    "noisy25",
+    "random",
+    "rule",
+    "random",
+    "rule",
+    "noisy25",
+    "random",
+    "rule",
+    "random",
+    "rule",
+    "noisy25",
+    "random",
+    "rule",
+    "random",
+    "rule",
+    "noisy25",
+    "random",
+    "rule",
+    "random",
+    "rule",
+    "noisy25",
+    "random",
+    "rule",
+    "random",
+    "rule",
+    "noisy25",
+    "random",
+    "rule"
+  ],
+  "started": "2026-12-27T21:58:48+00:00",
+  "validation": "Unshaped D22 reward, CPU greedy, cautious, trap off, development maps 2000000..2000049. Completion conditional on surviving the last opponent.",
+  "versions": {
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "pygame": "2.6.1",
+    "python": "3.13.2",
+    "sb3-contrib": "2.9.2",
+    "stable-baselines3": "2.9.2",
+    "torch": "2.15.0+cu132"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "A": {
+    "bfs_calls": 0,
+    "bfs_seconds": 0.0,
+    "checkpoint": "2ffcc6a8e2bcc376c31b59a0e54ae3bfdf09d34c00154a84a801e8db5d460557",
+    "episodes": {
+      "draw": 2,
+      "loss": 12,
+      "timeout": 11,
+      "win": 293
+    },
+    "gradient_updates": 125,
+    "loss": 0.021193,
+    "nonzero": 0,
+    "target_updates": 1,
+    "timesteps": 52000,
+    "train_seconds": 19.1,
+    "wall_seconds": 23.9
+  },
+  "B": {
+    "bfs_calls": 0,
+    "bfs_seconds": 0.0,
+    "checkpoint": "2ffcc6a8e2bcc376c31b59a0e54ae3bfdf09d34c00154a84a801e8db5d460557",
+    "episodes": {
+      "draw": 2,
+      "loss": 12,
+      "timeout": 11,
+      "win": 293
+    },
+    "gradient_updates": 125,
+    "loss": 0.05761,
+    "nonzero": 0,
+    "target_updates": 1,
+    "timesteps": 52000,
+    "train_seconds": 18.1,
+    "wall_seconds": 22.5
+  },
+  "C": {
+    "bfs_calls": 14655,
+    "bfs_seconds": 0.3564827,
+    "checkpoint": "2ffcc6a8e2bcc376c31b59a0e54ae3bfdf09d34c00154a84a801e8db5d460557",
+    "episodes": {
+      "draw": 2,
+      "loss": 13,
+      "timeout": 11,
+      "win": 293
+    },
+    "gradient_updates": 125,
+    "loss": 0.022604,
+    "nonzero": 14950,
+    "target_updates": 1,
+    "timesteps": 52000,
+    "train_seconds": 18.3,
+    "wall_seconds": 22.3
+  }
+}

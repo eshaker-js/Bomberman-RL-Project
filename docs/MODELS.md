@@ -1,6 +1,6 @@
-# The final PPO models
+# Final PPO and DQN models
 
-`runs/` is not in Git (the run folders are about 17 GB with checkpoints), so the trained models of the final run are published as two zip files on the repository's GitHub release **`ppo-final-v1`**:
+`runs/` is not in Git (the PPO run folders are about 17 GB with checkpoints), so the final PPO models are published as two zip files on the repository's GitHub release **`ppo-final-v1`**:
 
 | File | What it holds |
 |---|---|
@@ -101,6 +101,34 @@ Seed 9 is the third attempt of that run (the first two stopped when the laptop l
 | 9 | 0.0 | 0.0 | `20261211-200002-745261_ppo-plan_seed5/rule_heavy_nofilter/seed9/20261212-032505-219351_ppo_seed9` | `fbc69220731acdf0d828c0aad8256f4b14ca7a037e9e3830e41006b5ce2d95da` |
 
 These trained on AWS (g4dn.2xlarge) and were evaluated again on the laptop with identical counts.
+
+## DQN (`dqn_final/`), played with the filter
+
+The [dqn-final-v1 release](https://github.com/eshaker-js/Bomberman-RL-Project/releases/tag/dqn-final-v1) provides [dqn_final_10seeds.zip](https://github.com/eshaker-js/Bomberman-RL-Project/releases/download/dqn-final-v1/dqn_final_10seeds.zip) with final D22 models for seeds 0–9. The zip's SHA-256 is `bc3019f3d427a136e1bea318cc57c14ef3c9df79397e8242e0fb5e610704eaba`. Extract under `runs/` to get `runs/dqn_final/seed<N>/` with `model.pt`, `config.json`, `meta.json` and `eval_curve.csv`. The `dqn_final/` folder contains `SHA256SUMS.txt` and `SOURCES.txt`. See [DQN.md](DQN.md) for the official comparison.
+
+From the repository root in PowerShell, after downloading the archive and installing the project requirements:
+
+```powershell
+Get-FileHash dqn_final_10seeds.zip -Algorithm SHA256
+Expand-Archive dqn_final_10seeds.zip -DestinationPath runs
+python -m rl.eval_protocol --run runs/dqn_final/seed0
+python -m ui --agent runs/dqn_final/seed0
+```
+
+Each win rate is based on 200 games against three bots of the named type.
+
+| Seed | Win % vs rule | Win % vs random | Source run folder | SHA-256 of `model.pt` |
+|---|---:|---:|---|---|
+| 0 | 81.5 | 51.0 | `20261213-185947-222246_dqn_seed0` | `2ffcc6a8e2bcc376c31b59a0e54ae3bfdf09d34c00154a84a801e8db5d460557` |
+| 1 | 84.0 | 32.5 | `20261214-051611-420209_dqn_seed1` | `0f5c32111ef7942f6c414b5486d7ddd3fde0e0e3c2e5499aa9cdcaa57819cef9` |
+| 2 | 73.5 | 16.5 | `20261215-050327-379009_dqn_seed2` | `78893482483aa5aaaf877c1ac88ff0636ffa070dc1d5a019ce8da28f712e5a7c` |
+| 3 | 83.0 | 33.0 | `20261215-122839-061238_dqn_seed3` | `aee059be8da555b5ad9101f84110775441420bb1081946ae97674b6d7578c5f6` |
+| 4 | 83.0 | 49.0 | `20261215-205221-719432_dqn_seed4` | `d556b0daf1f1b24b7e99b8e79228de76ce4a4deafd072194d7d59e81b6d030fd` |
+| 5 | 88.5 | 80.0 | `20261216-132427-811578_dqn_seed5` | `025089af17efecc8ec56d6bbc92ec48f7433599324b8a31526d43c13abcc4955` |
+| 6 | 63.0 | 9.5 | `20261217-144804-252491_dqn_seed6` | `a8babf564ad9fe051f833831f2fadff03522578c235353825d694f65ce63b155` |
+| 7 | 73.5 | 24.5 | `20261219-075513-960951_dqn_seed7` | `6f10a77584fcd22fdf1e5c3d83450fdce815a42f16fa43b4ab4cfa403b7d845d` |
+| 8 | 68.5 | 36.0 | `20261219-200851-916653_dqn_seed8` | `137134a47737ba9342cda717112717496915db78fd2154bacba4f78f6856fda6` |
+| 9 | 76.5 | 31.5 | `20261220-021513-706967_dqn_seed9` | `6c2083aee07fd12d379de10914cd7a9c8346ec01298b32237ed7ccfd98bb249f` |
 
 ## Figures
 
