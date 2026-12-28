@@ -25,7 +25,7 @@ Where to find what:
 | --- | --- |
 | [Final report (PDF)](docs/report/Learning_to_Win_at_Bomberman_Final_Report.pdf) | the whole project: problem, methods, results, discussion |
 | [docs/REPRODUCE.md](docs/REPRODUCE.md) | how to train and evaluate the final PPO agents from scratch, and the numbers to expect |
-| [docs/MODELS.md](docs/MODELS.md) | download the trained PPO models, watch them and evaluate them |
+| [docs/MODELS.md](docs/MODELS.md) | download the trained PPO and DQN models (releases `ppo-final-v1` and `dqn-final-v1`), watch them and evaluate them |
 | [docs/DQN.md](docs/DQN.md) | the DQN agent and its comparison with PPO |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | one row per experiment, including the ones that failed |
 | [docs/CHECKS.md](docs/CHECKS.md) | the extra checks behind the report: new maps, random moves, what the networks know about danger, training-log numbers |
@@ -70,7 +70,7 @@ The game ticks by itself every 250 ms. The last key you pressed during a tick is
 
 ### Agent Spectator
 
-Start the window with the run folder of a trained agent (the same folder `python -m rl.evaluate_agent --run` takes, the one with `config.json` and `model.zip` for PPO or `model.pt` for DQN). [docs/MODELS.md](docs/MODELS.md) has our trained PPO agents to download:
+Start the window with the run folder of a trained agent (the same folder `python -m rl.evaluate_agent --run` takes, the one with `config.json` and `model.zip` for PPO or `model.pt` for DQN). [docs/MODELS.md](docs/MODELS.md) has our trained PPO and DQN agents to download:
 
 ```text
 python -m ui --agent runs/ppo_final/filter/seed0
