@@ -32,8 +32,8 @@ def total(rows, key):
 
 
 def interval(values):
-    """Mean and 95% Student t interval over ten training seeds."""
-    half = 2.262157 * stats.stdev(values) / math.sqrt(len(values))
+    """Mean and 95% Student t interval over eight or ten training seeds."""
+    half = {8: 2.364624, 10: 2.262157}[len(values)] * stats.stdev(values) / math.sqrt(len(values))
     return f"{stats.mean(values):.2f}% (95% CI {stats.mean(values) - half:.1f} to {stats.mean(values) + half:.1f})"
 
 
@@ -65,6 +65,8 @@ def new_maps():
             games[row["model_seed"]].append(row)
         rates = [100 * wins(games[seed]) / len(games[seed]) for seed in sorted(games)]
         print(f"  {label}: {interval(rates)}, per seed {', '.join(f'{r:g}' for r in rates)}")
+        if name == "final_games.csv":
+            print(f"    seeds 2 to 9, not used for any choice after phase 1: {interval(rates[2:])}")
 
 
 def final_games():
@@ -144,6 +146,16 @@ def danger():
           f"{total(part, 'killed_on_last_step')} of {len(part)}")
 
 
+def random_bombs():
+    title("Random moves without the filter: alive after an own bomb with a way out")
+    rows = read("checks/random_bombs.csv")
+    for first_map in sorted({row["first_map"] for row in rows}):
+        part = [row for row in rows if row["first_map"] == first_map]
+        bombs, escaped = total(part, "escapable_bombs"), total(part, "escaped")
+        print(f"  {part[0]['games']} maps from {int(first_map):,}, random seeds: {len(part)}, "
+              f"{escaped} of {bombs} ({100 * escaped / bombs:.1f}%)")
+
+
 def training():
     rows = read("checks/training_stages.csv")
 
@@ -192,6 +204,12 @@ def training():
         print(f"  {arm:21s} {low // 1000:4d}k to {high // 1000:4d}k steps, {len(part):2d} runs: "
               f"lost {total(part, 'loss')} of {games}, {crates:.2f} crates per game")
 
+    title("Reward for surviving an own bomb, first 50,000 steps of the E2 runs")
+    for variant in ("shaped", "shaped_explore", "shaped_explore_noisy25"):
+        shares = [100 * int(r["paid_bombs"]) / int(r["games"])
+                  for r in read("checks/survival_bonus.csv") if r["variant"] == variant]
+        print(f"  {variant:22s} {min(shares):.1f} to {max(shares):.1f} paid bombs per 100 games")
+
     title("Size of the PPO updates")
     part = [r for r in rows if r["variant"] in ("crate02", "death3") and int(r["stage"]) >= 2]
     print(f"  curriculum runs, last two stages: KL {min(float(r['median_kl']) for r in part):.2f} to "
@@ -223,18 +241,21 @@ def endings():
     die = logged("timeout_only", "loss")
     print(f"  pilot: wait 800 steps -0.80 / {discounted(-0.001, 800, 0):.2f}; "
           f"die after 11 steps {-1 - 0.011:.2f} / {discounted(-0.001, 11, -1):.2f}")
-    print(f"  idle stage: wait 800 steps -1.0 / {discounted(-1 / 800, 800, 0):.2f}; "
-          f"3 crates (0.2 each), then die at step 95 "
-          f"{0.6 - 1 - 0.095:.2f}, discounted:")
-    for crates in ((20, 40, 60), (30, 55, 85), (80, 87, 93)):
-        value = sum(0.2 * GAMMA ** step for step in crates) + discounted(-0.001, 95, -1)
+    print(f"  idle stage: wait 800 steps -1.0 / {discounted(-1 / 800, 800, 0):.2f}")
+    idle = next(r for r in read("checks/idle_stage.csv") if r["variant"] == "crate02" and r["seed"] == "0"
+                and r["steps_from"] == "3500000")
+    print(f"      seed 0, last 500,000 steps: {idle['crates_per_game']} crates, then dead at step "
+          f"{idle['steps_per_game']}, {idle['reward_total']} per game in the log. Discounted, 3 crates and dead at 80:")
+    for crates in ((15, 30, 50), (25, 45, 70), (65, 72, 78)):
+        value = sum(0.2 * GAMMA ** step for step in crates) + discounted(-0.001, 80, -1)
         print(f"      crates at steps {crates}: {value:.2f}")
     print(f"  t17: farm to the timeout {farm:+.1f} / {discounted((farm + 3) / 800, 800, -3):+.1f}")
     print(f"  t18: hide to the timeout {hide:.2f} / {discounted((hide + 3) / 800, 800, -3):.2f}; "
           f"games that ended in death paid {die:.2f}")
-    per_step = (hide + 3) / 800
-    print(f"  t18 seen from step 350: hide on {per_step * 450 - 3:.2f} / "
-          f"{discounted(per_step, 450, -3):.2f}, die now -3.00")
+    earned = die + 3  # what a game had collected when it ended in death, on average at step 350
+    left = hide - earned
+    print(f"  t18 seen from step 350: hide on {left:.2f} / "
+          f"{discounted((left + 3) / 450, 450, -3):.2f}, die now -3.00")
 
 
 def comparisons():
@@ -296,6 +317,9 @@ def trap_after_phase_2():
     for label, rates in (("on ", trap_on), ("off", trap_off)):
         print(f"  trap {label}: mean {stats.mean(rates.values()):.2f}%, per seed "
               f"{', '.join(f'{rates[seed]:g}' for seed in sorted(rates))}")
+    won = [row for row in read("checks/t19_trap_on_games.csv") if row["outcome"] == "win"]
+    own = sum(int(row["kills"]) > 0 for row in won)
+    print(f"  trap on, seeds 0 and 1: {own} of {len(won)} wins include an own kill ({100 * own / len(won):.0f}%)")
 
 
 if __name__ == "__main__":
@@ -304,6 +328,7 @@ if __name__ == "__main__":
     random_moves()
     seed7()
     danger()
+    random_bombs()
     training()
     endings()
     comparisons()

@@ -1,4 +1,4 @@
-"""Boil the training logs of PPO runs down to four small tables.
+"""Boil the training logs of PPO runs down to five small tables.
 
     python experiments/checks/training_logs.py runs/<plan folder> [more folders] --out-dir <folder>
 
@@ -12,6 +12,8 @@ training_endings.csv  per run, opponents and ending: average reward terms of gam
                       way. The log only has averages per update, so this uses the updates where
                       every finished game ended the same way.
 idle_stage.csv        phase 1 runs only: the first stage (bots that never bomb), by training steps
+survival_bonus.csv    runs without a start model: how often the reward for surviving an own bomb
+                      was paid in the first 50,000 steps
 
 The committed copies in docs/figures/data/checks/ were made this way from the
 team's run folders. The raw folders are too big for the repository.
@@ -27,7 +29,8 @@ from pathlib import Path
 OUTCOMES = ("win", "loss", "draw", "timeout")
 TERMS = ("total", "outcome", "timeout", "per_step", "wait", "bump", "kill", "crate",
          "bomb_survived", "bomb_threat")
-IDLE_BINS = (0, 50_000, 200_000, 500_000, 1_000_000, 2_000_000)
+IDLE_BINS = (0, 50_000, 200_000, 500_000, 1_000_000, 2_000_000, 3_500_000, 4_000_000)
+BONUS_STEPS = 50_000
 
 
 def number(value):
@@ -93,7 +96,7 @@ def main():
     logs = {path.parent.name: path for folder in args.folders for path in folder.rglob("progress.csv")}
     if not logs:
         parser.error("no progress.csv found")
-    stages_out, updates_out, endings_out, idle_out = [], [], [], []
+    stages_out, updates_out, endings_out, idle_out, bonus_out = [], [], [], [], []
     for name, path in sorted(logs.items()):
         config = json.loads((path.parent / "config.json").read_text(encoding="utf-8"))
         stages = config.get("stages") or [{"opponents": config["opponents"]}]
@@ -128,10 +131,18 @@ def main():
                                         "updates": len(same),
                                         "games": sum(row["games"] for row in same), **mean_terms(same)})
 
+        reward = config["env"]["reward"]
+        if reward["bomb_survived"] and not config.get("init_model"):
+            part = [row for row in rows if number(row["time/total_timesteps"]) <= BONUS_STEPS]
+            bonus_out.append({**run, "steps_to": BONUS_STEPS,
+                              "games": round(sum(row["episodes"] for row in part)),
+                              "paid_bombs": round(sum(row["terms"]["bomb_survived"] * row["episodes"]
+                                                      for row in part) / reward["bomb_survived"])})
+
         if table_name(stages[0]["opponents"]) == "idle":
             for low, high in zip(IDLE_BINS, IDLE_BINS[1:]):
                 part = [r for r in by_stage[0] if low < number(r["time/total_timesteps"]) <= high]
-                terms, reward = mean_terms(part), config["env"]["reward"]
+                terms = mean_terms(part)
                 if not part or terms["reward_crate"] == "":
                     continue
                 idle_out.append({**run, "filter": config["env"].get("action_mask", "off"),
@@ -140,12 +151,15 @@ def main():
                                  "crates_per_game": round(terms["reward_crate"] / reward["crate"], 3),
                                  "paid_bombs_per_game":
                                      round(terms["reward_bomb_survived"] / reward["bomb_survived"], 3)
-                                     if reward["bomb_survived"] else ""})
+                                     if reward["bomb_survived"] else "",
+                                 "steps_per_game": round(terms["reward_per_step"] / reward["per_step"], 1),
+                                 "reward_total": terms["reward_total"]})
     args.out_dir.mkdir(parents=True, exist_ok=True)
     write(args.out_dir / "training_stages.csv", stages_out)
     write(args.out_dir / "training_updates.csv", updates_out)
     write(args.out_dir / "training_endings.csv", endings_out)
     write(args.out_dir / "idle_stage.csv", idle_out)
+    write(args.out_dir / "survival_bonus.csv", bonus_out)
 
 
 if __name__ == "__main__":

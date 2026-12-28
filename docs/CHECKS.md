@@ -30,6 +30,8 @@ The official evaluation uses maps 1,000,000 to 1,000,199. We had compared design
 
 The report uses set A. Two separate checks each picked their own maps, and A was the one with a saved file for every game when the report was corrected. For B we first had only the totals and played all 2,000 games again. The wins per seed came out the same. B is a little higher and says the same thing: the agents are not tuned to the official maps.
 
+From t17 on we picked every design by looking at seeds 0 and 1. Seeds 2 to 9 alone win 90.75% on the official maps (95% CI 88.3 to 93.2).
+
 ```
 python -m rl.eval_protocol --run runs/ppo_final/filter/seed0 --levels rule --seed-offset 1000
 python -m rl.eval_protocol --run runs/ppo_final/filter/seed0 --levels rule --seed-offset 10000
@@ -83,7 +85,7 @@ Sampling uses torch seed 0. `--moves top` takes a few minutes, because 151 of it
 |---|---|---|---|
 | First choice is blocked, same positions (20 games per seed) | 40% | 19% | 38% |
 | First choice is blocked, each in its own games | 40% | 4% | 38% / 45% |
-| Alive 9 steps after an own bomb it could escape, filter off | 16.3% of 2,449 | 94.8% of 4,263 | not measured |
+| Alive 9 steps after an own bomb it could escape, filter off | 16.3% of 2,449 | 94.8% of 4,263 | 4.8% of 1,999 |
 
 Also from these games:
 
@@ -96,6 +98,13 @@ python experiments/checks/danger_check.py --filter-run runs/ppo_final/filter/see
 ```
 
 The saved file has, for each seed 0 to 9: `filter on` 30 games, `filter off` 200, `filter bomb` 100, `filter moves` 100 and `nofilter off` 100. Data: [danger_check.csv](figures/data/checks/danger_check.csv), one row per game. The columns are explained at the top of the script.
+
+The random choice in the last row plays the 200 official maps ten times, with random seeds 0 to 9, and picks one of all six actions every step. 95 of its 1,999 bombs with a way out were survived. On 1,200 other maps (from 3,000,000) it was 49 of 1,207 (4.1%). One round of 200 maps is too small for this: seed 0 alone gives 7.2%. Data: [random_bombs.csv](figures/data/checks/random_bombs.csv).
+
+```
+python experiments/checks/random_bombs.py --out random_bombs.csv
+python experiments/checks/random_bombs.py --out more_maps.csv --first-map 3000000 --games 1200 --noise-seeds 2
+```
 
 ## 5. The models t19 started from
 
@@ -136,6 +145,7 @@ python experiments/checks/training_logs.py runs/<plan folder> [more folders] --o
 | Update size before we changed the settings (curriculum runs, last two stages) | KL 0.15 to 0.21, clip fraction 0.43 to 0.55 | training_stages.csv |
 | Update size after | median KL 0.005 to 0.011 per run | [training_updates.csv](figures/data/checks/training_updates.csv) |
 | Randomness left with the first settings | entropy 0.02 and 0.01 at the end for seeds 2 and 4, 0.49 to 0.83 for the others | same |
+| E2, how often surviving an own bomb was rewarded in the first 50,000 steps | 1 to 3 times per 100 games | [survival_bonus.csv](figures/data/checks/survival_bonus.csv) |
 | A passive agent against 3 rule bots | dead after 38 steps on average | [early_evals.csv](figures/data/checks/early_evals.csv) |
 
 "Bombs near an opponent" is the logged `bomb_threat` reward divided by 0.2, its value per bomb. An update can include games from two stages when the stage changes, so counts per stage can be off by a few games.
@@ -144,15 +154,17 @@ python experiments/checks/training_logs.py runs/<plan folder> [more folders] --o
 
 `report_numbers.py` adds up the rewards of the typical endings, plain and with the discount of 0.99. The t17 and t18 sums come from the logs ([training_endings.csv](figures/data/checks/training_endings.csv)). The rest follows from the reward settings. It spreads the step rewards evenly over the game, so read the results as approximate.
 
+The idle row is seed 0 of the curriculum run in its last 500,000 steps against idle bots: 3.4 crates per game, dead at step 83 on average, -0.464 per game ([idle_stage.csv](figures/data/checks/idle_stage.csv)). In t18 the games that ended in death paid -2.83, so by about step 350 a game had collected +0.17. Hiding on from there pays the rest of the -5.05, which is -5.2.
+
 | Experiment | Ending | Plain | Discounted |
 |---|---|---|---|
 | Pilot | wait 800 steps | -0.80 | -0.10 |
 | Pilot | die after 11 steps | -1.01 | -0.91 |
 | Idle stage | wait 800 steps | -1.0 | -0.12 |
-| Idle stage | break 3 crates and die at step 95 | -0.49 | -0.04 to -0.19, depending on when the crates break |
+| Idle stage | break 3 crates and die at about step 80 | -0.46 | -0.05 to -0.2, depending on when the crates break |
 | t17 | drop bombs near rule bots until the timeout | +10.6 | +1.7 |
 | t18 | hide until the timeout | -5.05 | -0.26 |
-| t18, from step 350 | hide on | -4.15 | -0.29 |
+| t18, from step 350 | hide on | -5.2 | -0.5 |
 | t18, from step 350 | die now | -3.00 | -3.00 |
 
 ## 8. Statistics
@@ -176,4 +188,5 @@ python -m rl.eval_protocol --run runs/<phase 2 run> --levels rule --trap-bomb of
 
 - Trap off is new: 2,000 games at commit 725fa74 ([t19_trap_off_games.csv](figures/data/checks/t19_trap_off_games.csv)). Seeds 0 and 1 had the same test on 3 December, and all 400 games came out the same.
 - Trap on was not played again. Those are the evaluations we already had of the same models, on the same maps ([evals.csv](figures/data/evals.csv), phase 2).
+- With the trap on, seeds 0 and 1 won 241 of 400 games, 233 of them (97%) with a kill of their own ([t19_trap_on_games.csv](figures/data/checks/t19_trap_on_games.csv), the evaluations of 3 December).
 - **The phase 2 models are not in the release**, which only has the models after phase 4. They are on the laptop that trained them. Without them you first have to train phases 1 and 2 ([REPRODUCE.md](REPRODUCE.md)), and retrained models will give slightly different numbers.
