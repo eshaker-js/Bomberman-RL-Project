@@ -34,7 +34,7 @@ Run from the repository root::
     python -m rl.evaluate_agent --run runs/<run folder>
     python -m rl.evaluate_agent --run runs/<run folder> --stage full --opponents noisy25
     python -m rl.benchmark_ppo --high-priority
-    python -m rl.run_ppo_seeds experiments/ppo/first_runs.json
+    python -m rl.run_ppo_seeds experiments/ppo/smoke.json
     python -m rl.run_ppo_seeds --continue runs/<plan folder>
     python -m rl.eval_protocol --run runs/<ppo run folder>
     python -m rl.plot_ppo runs/<plan folder>

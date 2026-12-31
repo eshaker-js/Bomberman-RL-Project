@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python -m rl.run_ppo_seeds experiments/ppo/first_runs.json
+    python -m rl.run_ppo_seeds experiments/ppo/smoke.json
     python -m rl.run_ppo_seeds --continue runs/<time>_ppo-plan_seed0   # after a stop
     python -m rl.plot_ppo runs/<time>_ppo-plan_seed0                 # learning curves
 
