@@ -1,6 +1,52 @@
 # Bomberman RL
 
+**Basel Swaid, Jan Salama, Joelle Meheshem**  
+Final project in Introduction to Reinforcement Learning, University of Haifa, December 2026
+
 A Bomberman-style game built for our Reinforcement Learning course project, plus the tools to train an RL agent on it. The game is turn-based underneath: every character makes one move per tick. The rules engine (`game/environment.py`) runs without any window, so an agent can play thousands of games fast, while the retro game window (`ui/`) lets humans play the same rules in real time.
+
+## Start here
+
+1. **Read the [final report](docs/report/Learning_to_Win_at_Bomberman_Final_Report.pdf)** (PDF, 20 pages plus references).
+2. **[Watch our agent play](#watch-our-agent-play)** against three rule bots. It takes a few commands.
+3. **See [every experiment](docs/EXPERIMENTS.md)**, including the ones that failed.
+4. **[Reproduce the results](docs/REPRODUCE.md)**: retrain the final agents, or only [download and evaluate them](docs/MODELS.md).
+
+### Watch our agent play
+
+You need Python 3.10 or newer and git. In Windows PowerShell:
+
+```text
+git clone https://github.com/eshaker-js/Bomberman-RL-Project
+cd Bomberman-RL-Project
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+curl.exe -LO https://github.com/eshaker-js/Bomberman-RL-Project/releases/download/ppo-final-v1/ppo_final_filter_10seeds.zip
+Expand-Archive ppo_final_filter_10seeds.zip -DestinationPath runs
+.venv\Scripts\python -m ui --agent runs/ppo_final/filter/seed0 --eval-game 0
+```
+
+On Linux or macOS use `.venv/bin/python`, `curl` and `unzip ppo_final_filter_10seeds.zip -d runs` instead. The download is about 230 MB.
+
+In the window choose **Agent Spectator**, then **RULE** (3 rule bots), with the arrow keys and Enter. The agent is the blue character. Keys 1, 2 and 4 set the speed. More about this mode is under [Agent Spectator](#agent-spectator).
+
+## What is in each folder
+
+- `game/environment.py`: the rules engine (board, movement, bombs, flames, gate, outcome, `reset`, `step`)
+- `game/play.py`: the original simple debug client (old timing, single player)
+- `ui/`: the retro game window (`python -m ui`)
+- `agents/`: baseline bots, match runner and evaluation
+- `rl/`: everything about learning
+  - `bomberman_env.py`, `observation.py`, `config.py`: the Gymnasium environment, what the agent sees, and every training value
+  - `danger.py`, `safety.py`: the danger map, the safety filter and the trap
+  - `train_tabular.py`, `train_ppo.py`, `train_dqn.py`: the three algorithms (`dqn.py` and `dqn_envs.py` belong to DQN)
+  - `run_ppo_seeds.py`, `curriculum.py`, `init_model.py`: plans over several seeds, training stages, and continuing from a saved model
+  - `eval_protocol.py`, `evaluate_agent.py`, `seeds.py`: the evaluation, and the game seeds that training never plays
+  - `benchmark_*.py`, `plot_*.py`, `sweep_tabular.py`, `diagnose_dqn.py`: speed tests, figures, the tabular sweep and a DQN diagnosis
+- `experiments/`: the plan files of the runs (`tabular/`, `ppo/`, `dqn/`). `ppo/final/` is the final recipe, `ppo/t19_ablation/` repeats phase 2 with one change removed, and `ppo_reference/` holds copies of four of its plans for the DQN tests. `checks/` has the scripts of [docs/CHECKS.md](docs/CHECKS.md)
+- `tests/`: all tests
+- `docs/`: the documents listed under [Results](#results), the figures and their data
+- `docs/WORKFLOW.md`: our checklist for every work session
 
 ## Results
 
@@ -257,21 +303,3 @@ python -m unittest discover -s tests -v
 ```
 
 The UI tests are skipped automatically if pygame is not installed.
-
-## Layout
-
-- `game/environment.py`: the rules engine (board, movement, bombs, flames, gate, outcome, `reset`, `step`)
-- `game/play.py`: the original simple debug client (old timing, single player)
-- `ui/`: the retro game window (`python -m ui`)
-- `agents/`: baseline bots, match runner and evaluation
-- `rl/`: everything about learning
-  - `bomberman_env.py`, `observation.py`, `config.py`: the Gymnasium environment, what the agent sees, and every training value
-  - `danger.py`, `safety.py`: the danger map, the safety filter and the trap
-  - `train_tabular.py`, `train_ppo.py`, `train_dqn.py`: the three algorithms (`dqn.py` and `dqn_envs.py` belong to DQN)
-  - `run_ppo_seeds.py`, `curriculum.py`, `init_model.py`: plans over several seeds, training stages, and continuing from a saved model
-  - `eval_protocol.py`, `evaluate_agent.py`, `seeds.py`: the evaluation, and the game seeds that training never plays
-  - `benchmark_*.py`, `plot_*.py`, `sweep_tabular.py`, `diagnose_dqn.py`: speed tests, figures, the tabular sweep and a DQN diagnosis
-- `experiments/`: the plan files of the runs (`tabular/`, `ppo/`, `dqn/`). `ppo/final/` is the final recipe, `ppo/t19_ablation/` repeats phase 2 with one change removed, and `ppo_reference/` holds copies of four of its plans for the DQN tests. `checks/` has the scripts of [docs/CHECKS.md](docs/CHECKS.md)
-- `tests/`: all tests
-- `docs/`: the documents listed under Results, the figures and their data
-- `docs/WORKFLOW.md`: our checklist for every work session
