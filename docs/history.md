@@ -5,7 +5,7 @@
 ## 2026-12-31 The last checks, the final report, the presentation and closing the project
 
 **Author:** Basel Swaid  
-**Commits:** `dbee90e` to `ec94f10` (11 commits), `922892d` (merge PR #24), and the last commits before the submission, which include this entry  
+**Commits:** `dbee90e` to `ec94f10` (11 commits), `922892d` (merge PR #24), `e869f00` to `eea82a2` (4 commits), `f9ed06c` (merge PR #25), and the last commits before the submission  
 **Tests:** 948, all OK (5 skipped on Linux)
 
 ### Start here (the short version)
@@ -15,11 +15,11 @@
 * **The submission is this repo**, public on GitHub
 
 ### What was added since my last entry
-* **Checks behind the report (27.12):** the final PPO agents win 92.05% on 200 new maps, so they aren't tuned to the official ones. Random moves with the filter win 0 of 200 against 3 rule bots. The numbers, scripts and data are in [CHECKS.md](CHECKS.md)
+* **Checks behind the report (27.12):** the final PPO agents win 92.05% on 200 new maps, so they aren't tuned to the official ones. Random moves with the filter win 0 of 200 against 3 rule bots. PPO seed 7 also gets unstuck with a few random moves, like Jan's DQN agents (49 to 198 wins of 200). The numbers, scripts and data are in [CHECKS.md](CHECKS.md)
 * **t19 with one change removed (27 to 28.12, AWS):** without the mixed table 0 of 4 seeds learned to beat rule bots, without the trap also 0 of 4, unchanged 2 of 2. So in our runs t19 needed both. How much each one adds is still unknown
 * **A correction:** my 2.12 and 5.12 entries say t18 made dying cheaper than a timeout. That ignored the discount and was wrong. We don't know why its losses went up. The 2.12 entry also counts 2 wins in about 3,500 t18 training games. The full logs give 6 in 10,492
 * **Another one:** my 16.12 entry says training reproduces exactly. That was true for seed 9's tries, but GPU training isn't guaranteed to repeat exactly
-* **The final report** is in [docs/report](report/), PDF and LaTeX source. It replaces the old draft
+* **The final report** is in [docs/report](report/), PDF and LaTeX source. It replaces the old draft. At Jan's request it got a page on the problem formulation and a page on the DQN investigation, and we cut repeated text to stay within the page limit
 * **The README** now starts with our names, where to start reading, how to watch the agent and what is in each folder
 * **Small fixes in the old entries:** I only filled or removed fields that were left unfinished and corrected three commit hashes
 * Jan's DQN tests and the DQN models are in his 28.12 entry
