@@ -17,72 +17,43 @@ We varied one parameter at a time from a baseline: 13 configurations instead of 
 \input{tables/tabular}
 \end{table}
 
-On 20 new seeds, \(\alpha\) = 1.0 learned in 495 episodes against 998, faster on 19 of 20 seeds (sign test \(p = 0.00004\)), and found the 7-step shortest route on all 20. \textbf{Why:} the stage is deterministic, so there is no noise to average and the newest estimate can replace the old one. \(\gamma\) barely matters because an episode lasts about 7 steps; fast \(\epsilon\) decay learns sooner but settles on worse routes, the classic exploration trade-off. On the full game the baseline agent wins 0\%: its state holds no opponents or other bombs, so it replays a route memorised for the fixed map. \textbf{Lesson:} the full game needs function approximation.
+On 20 new seeds, \(\alpha\) = 1.0 learned in 495 episodes against 998, faster on 19 of 20 (sign test \(p = 0.00004\)), and found the 7-step shortest route on all 20. \textbf{Why:} the stage is deterministic, so there is no noise to average and the newest estimate can replace the old one. \(\gamma\) barely matters because an episode lasts about 7 steps. On the full game the baseline agent wins 0\%: its state holds no opponents, so it replays a route memorised for the fixed map. \textbf{Lesson:} the full game needs function approximation.
 
 
 \subsection{Getting PPO to bomb (23 to 27 November)}\label{sec:bomb}
-\textbf{Pilot.} PPO with the v0 rewards learned to wait: against random bots waiting survives and scores about \mns{}0.80 per game, while random play dies after about 11 steps and scores about \mns{}1.02, or \mns{}0.10 against \mns{}0.91 with the discount.
+\textbf{Pilot and E2.} With the v0 rewards PPO learned to wait: against random bots it pays better than playing, with and without the discount (Table~\ref{tab:endings}). A waiting cost with a survival bonus, more entropy and noisy25 opponents (E2) did not change that: at most 0.02 crates per game. The bonus needs a bomb the agent survives, which at first happened in only about 1 to 3 of 100 games. \textbf{Lesson:} a small bonus it almost never collects teaches nothing.
 
-\textbf{E2: rewards or exploration?} We tried four cheap variants on 5 seeds each: a waiting cost plus a bonus for surviving one's own bomb, more entropy, both, and both against noisy25. No variant learned to bomb (at most 0.02 crates per game). The survival bonus is paid only after a bomb the agent survives, which happened in only about 1 to 3 of 100 games at first. \textbf{Lesson:} a small bonus the agent almost never collects cannot teach it anything.
-
-\textbf{E2b: a bigger crate reward} (0.02 to 0.2). It bombed, then died: trained against noisy10, 2.6 crates and a self-kill in 79\% of games over the five levels.
-
-\textbf{A curriculum with idle bots, then death \mns{}3.} Idle opponents first, so trying a bomb is not punished by them. After 3M idle steps it bombed 3 to 4 crates and then died (71\% self-kills after the full curriculum). Raising death to \mns{}3, and the survival bonus to 0.3, halved self-kills but gave 1 win in 2,000 games, and against random bots it went back to waiting. \textbf{Lesson:} a penalty tells the agent what to avoid, not what to do instead.
+\textbf{A bigger crate reward, idle bots, death \mns{}3.} With 0.2 per crate (E2b) it bombed, then died: 2.6 crates and a self-kill in 79\% of games when trained against noisy10. Idle bots first, so that they do not punish trying a bomb, still ended in 71\% self-kills. Death \mns{}3 with a survival bonus halved that but gave 1 win in 2,000 games, and against random bots it went back to waiting. \textbf{Lesson:} a penalty tells it what to avoid, not what to do.
 
 
 \subsection{The diagnosis and the safety filter (26 to 28 November)}\label{sec:diagnosis}
-The games and logs so far showed that most deaths were from its own bombs, that rule bots killed even a passive agent in about 38 steps, and that PPO's updates were too large (fixed in Section~\ref{sec:tuning}). \textbf{t13: information or a constraint?} We compared the danger map alone against the danger map with the filter, from scratch with everything else equal (seeds 0 and 1, 7M steps; Table~\ref{tab:filter}).
+Most deaths so far were from its own bombs. \textbf{t13: information or a constraint?} We compared the danger map with and without the filter, all else equal (seeds 0 and 1).
 
-\begin{table}[H]
-\caption{The filter test (t13): win rates and crates per game over the five levels.}\label{tab:filter}
-\tablestyle\centering
-\input{tables/filter}
-\end{table}
-
-Seeds 2 to 4 reproduced it (93.1\% against noisy10 over 5 seeds). \textbf{Why:} information does not change what happens when the agent tries. Seeing the danger, it still died when it explored bombing, so it stopped; its 58\% are gate wins after the bots killed each other. With the filter almost every bomb it tries is survivable, so it discovers where bombing pays; where to go, when to bomb and the kills are still learned. The lecturer approved the filter on condition that we also show an agent trained without it (Section~\ref{sec:filter}). It became phase 1.
+With the filter it won 94.5\% against noisy10 and broke 9.2 crates per game over all five levels; with the map alone it won 58.0\% and broke none. Seeds 2 to 4 reproduced it (93.1\% over 5 seeds). \textbf{Why:} information does not change what happens when the agent tries. Seeing the danger, it still died when it explored bombing, so it stopped; its 58\% are gate wins after the bots killed each other. With the filter almost every bomb it tries is survivable, so it discovers where bombing pays; where to go, when to bomb and the kills are still learned. This agent became phase 1. Because the filter does part of the work, we also trained an agent without it (Section~\ref{sec:filter}).
 
 
-\subsection{From playing to beating rule bots (28 November to 3 December)}\label{sec:beating}
-The filter agent beat every noisy level but won 0\% against rule bots: it survived by staying away. We tried five fixes:
+\subsection{PPO: from playing to beating rule bots (28 November to 3 December)}\label{sec:beating}
+The filter agent beat every noisy level but won 0\% against rule bots: it survived by staying away. Three fixes failed (Table~\ref{tab:experiments}). Trained only against rule bots it hid better and forgot weaker bots. With the filter removed, only 2 of 5 seeds kept bombing, because a bad bomb kills again. With more reward for kills and wins (the aggressive mix) a timeout still cost less than dying. So we raised the price of a timeout:
 
 \begin{itemize}
 \item
-  \textbf{Training only against rule bots:} it hid better (90\% timeouts) and forgot weaker bots (noisy10 94.5\% to 59.3\%). Against an opponent it never beats, the best it can learn is to delay the \mns{}3 for dying.
-\item
-  \textbf{Filter removed after it learned to bomb:} only 2 of 5 seeds kept bombing; without the mask a bad bomb kills it again, so bombing is unlearned.
-\item
-  \textbf{The aggressive mix} (kill 1.0, win 3, stages alternating noisy10 and rule bots): 93.9\% against noisy10 but 0.1\% against rule bots. A timeout still cost less than dying.
-\item
-  \textbf{t17, a timeout cost of \mns{}3 plus a bonus of 0.2 per bomb with an opponent in its blast:} 0.75\%. The bonus was farmed: in training the agent placed about 52 bombs per game next to rule bots and made 0.12 kills. A timeout game paid \textbf{+10.5}, and farming beats plain hiding with the discount too (about +1.6 against \mns{}0.3). This is reward hacking \citep{amodei2016}.
+  \textbf{t17, a timeout cost of \mns{}3 plus a bonus of 0.2 per bomb with an opponent in its blast:} 0.75\%. The bonus was farmed: in training it placed about 52 bombs per game next to rule bots and made 0.12 kills. A timeout game paid \textbf{+10.5}, so farming beats hiding (Table~\ref{tab:endings}). This is reward hacking \citep{amodei2016}.
 \item
   \textbf{t18, the timeout cost alone:} 0.0\%, and losses rose to 32\%, against 15\% for the aggressive mix on the same seeds.
 \end{itemize}
 
 \textbf{We explained t18 wrongly at first.} Without the discount a timeout game paid about \mns{}5.05 and a death around step 350 about \mns{}2.83, so we wrote that dying had become cheaper than hiding. At step 350 the timeout is 450 steps away, and its \mns{}3 is multiplied by \(0.99^{450}\), about 0.01. Seen from there, hiding on is worth about \mns{}0.5 and dying now costs \mns{}3, so the agent should still prefer to hide. We do not know why losses rose.
 
-This run also showed a problem that came back later (Section~\ref{sec:final}). Against noisy10, seed 0 fell to 23.5\%, although it won about 92\% of its training games. Training samples the moves, while our evaluation takes the most likely one. With sampled moves it won 90\%, so it could still play but got stuck repeating the same moves.
+Against noisy10, t18's seed 0 fell to 23.5\%, but with sampled moves it won 90\%, so it was stuck repeating moves. That came back later (Sections 6.1 and 6.5).
 
 \textbf{The root cause.} Against noisy10 the agent won 93\% with only 0.5 kills per game, because noisy bots die by their own moves. Rule bots rarely all die without a fight, so the t18 agents had \textbf{6 wins in 10,492} training games against them and almost nothing to learn from.
 
-\textbf{t19: winnable games, a reason to kill, a push to finish.} A \textbf{mixed line-up} of 1 rule bot and 2 noisy10 bots, where a win needs only one rule bot to die; \textbf{kill +3}, so a kill is worth more risk, with a smaller \textbf{timeout cost of \mns{}1}; and the \textbf{trap}, so standing in a killing position leads to a kill. We rejected a forced bomb after standing still, and imitation. The agent won 4.3\% and 6.5\% of its mixed line-up games in the first stage, which gave a learning signal, and reached \textbf{48.5\% and 72\%} against three rule bots with the trap on, about 97\% of wins with its own kills. With the trap off the same agents won 2.0\% and 57.5\%, and over all ten seeds the average fell from 46\% to 16\%, so at this point the agent still leaned on the forced bomb. \textbf{Lesson:} a stage teaches only if the agent can sometimes win there.
+\textbf{t19: winnable games, a reason to kill, a push to finish.} A \textbf{mixed line-up} of 1 rule bot and 2 noisy10 bots, where a win needs only one rule bot to die; \textbf{kill +3}, so a kill is worth more risk, with a smaller \textbf{timeout cost of \mns{}1}; and the \textbf{trap}, so standing in a killing position leads to a kill. The agent won 4.3\% and 6.5\% of its mixed line-up games in the first stage, which gave a learning signal, and reached \textbf{48.5\% and 72\%} against three rule bots with the trap on, about 97\% of wins with its own kills. With the trap off the same agents won 2.0\% and 57.5\%, and over all ten seeds the average fell from 46\% to 16\%, so it still leaned on the forced bomb. \textbf{Lesson:} a stage teaches only if the agent can sometimes win there.
 
-\textbf{Why four changes at once?} We had been stuck for too long. Changing only the rewards, as in t17 and t18, won almost nothing, so in t19 we also changed the opponents and added the trap. We later repeated t19 on a cloud machine with one change removed, four seeds each. The unchanged t19 won 24.5\% and 36.0\% against three rule bots (trap on). Without the mixed line-up no seed passed 3.5\%, and without the trap none passed 4.0\% with the trap on or off, although it still won about 5\% of its mixed games. So in our runs t19 needed both. How much each adds is unknown: the same two seeds had won 48.5\% and 72\% on the laptop. The new rewards were in every run and not tested apart.
+\textbf{Why four changes at once?} We had been stuck for too long, and changing only the rewards, as in t17 and t18, won almost nothing. We later repeated t19 on a cloud machine with one change removed, four seeds each. The unchanged t19 won 24.5\% and 36.0\% against three rule bots (trap on). Without the mixed line-up no seed passed 3.5\%, and without the trap none passed 4.0\% with the trap on or off, although it still won about 5\% of its mixed games. So in our runs t19 needed both. How much each adds is unknown: the same two seeds had won 48.5\% and 72\% before. The new rewards were not tested apart.
 
 
 \subsection{Refining the recipe (3 to 7 December)}\label{sec:refining}
-From here every experiment was compared with a control on the same 200 games:
+From here every experiment was compared with a control on the same 200 games (Table~\ref{tab:experiments}). \textbf{t20, harder line-ups or just more time?} The harder line-ups won more than the old one for the same steps (\(p < 0.001\) on seed 0, 0.07 on seed 1). \textbf{t21/t22, does the final agent need the trap?} With 3 rule bots in 12 of 16 stages it won 381 of 400 games without the trap and 366 with it (\(p = 0.049\)). This is one of four comparisons on two seeds, so we read it as no worse without the trap: once the agent hunts, the trap is scaffolding. \textbf{t23, is the harder phase needed?} Skipping it (8M steps less) cost 5.5 and 1.5 points (only the first significant, \(p = 0.043\)), so we kept all four phases.
 
-\begin{itemize}
-\item
-  \textbf{t20, harder line-ups or just more time?} Line-ups of 2 rule bots + 1 noisy10, then 3 rule bots, reached 92.5\% and 92.0\%; the same line-up for the same steps (the control) reached 80.0\% and 85.5\% (66 against 28 games won alone; \(p < 0.001\) on seed 0, 0.07 on seed 1), all with the trap on. The control won 91\% to 95\% of its training games from the start, so it had little left to learn.
-\item
-  \textbf{t21/t22, does the final agent need the trap?} A 2~\(\times\)~2 of schedule (t20's, or 3 rule bots in 12 of 16 stages)~\(\times\)~trap: the second schedule without the trap won 381 of 400 games against 366 with it (\(p = 0.049\)). This is one of four comparisons on two seeds, so we read it as no worse without the trap. Once the agent hunts, the forced bomb is no longer needed: a model whose trap was removed fell to 0 of 50 wins and was back at 35 of 50 after one 500,000-step stage. The trap is scaffolding.
-\item
-  \textbf{t23, is the harder phase needed?} Skipping it cost 5.5 and 1.5 points (90.5\% and 93.0\% against 96.0\% and 94.5\%), only the first significant (\(p = 0.043\)), and the short version also trained 8M steps less. We kept all four phases.
-\end{itemize}
-
-\textbf{The agent kept forgetting} (the zigzag in Figure~\ref{fig:curves}). In phase 3 of the final runs every noisy10 stage cost 12 to 22 points against rule bots, and the next stage won them back. Training only on rule bots had cost 35 points against noisy10, so the last phase keeps it in 4 of 16 stages. Our final scores come right after a rule-bot stage.
-
-
-\subsection{The final experiments, and why we ran them (9 to 20 December)}\label{sec:finalexp}
-Three gaps remained. \textbf{Ten seeds:} from t17 on every choice was made on seeds 0 and 1, so the 8 new seeds test whether the recipe works in general. \textbf{The same recipe without the filter, 10 seeds} (and so without the trap, which needs it): the lecturer's condition, at the same 29M-step budget, which our earlier no-filter runs (1M to 11M steps) were not; it ran in parallel in the cloud. \textbf{DQN on the same recipe, 10 seeds:} to compare a value-based method, starting from the recipe known to work, because starting from scratch would mean rediscovering it.
+\textbf{The agent kept forgetting} (Figure~\ref{fig:curves}). In phase 3 every noisy10 stage cost 12 to 22 points against rule bots, won back in the next stage. Training only on rule bots had cost 35 points against noisy10, so phase 4 keeps it in 4 of 16 stages. We score after a rule-bot stage.

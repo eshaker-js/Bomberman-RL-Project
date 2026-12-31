@@ -7,27 +7,29 @@
 Q(s,a) \leftarrow Q(s,a) + \alpha\left[ r + \gamma\max_{a'}Q(s',a') - Q(s,a) \right]
 \end{equation}
 
-\textbf{PPO} \citep{schulman2017} is our main agent: it suits discrete actions and an image-like input, runs many games in parallel, its clipped objective is meant to keep each update small, and it supports action masking correctly, which our filter needs \citep{huang2022}. It collects 2,048 steps from 8 games, estimates advantages with GAE (\(\lambda\) = 0.95) and maximises the clipped objective below, plus an entropy bonus and minus a value loss:
+\textbf{PPO} \citep{schulman2017} is our main agent: it suits discrete actions and an image-like input, runs many games in parallel, and its clipped objective is meant to keep each update small. It collects 2,048 steps from 8 games, estimates advantages with GAE and maximises the clipped objective, plus an entropy bonus and minus a value loss:
 
 \begin{equation}
-L^{\mathrm{CLIP}}(\theta) = \mathbb{E}_{t}\left[ \min\left( \rho_{t}(\theta)\hat{A}_{t},\ \mathrm{clip}(\rho_{t}(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_{t} \right) \right], \qquad \rho_{t}(\theta) = \frac{\pi_{\theta}(a_{t} \mid s_{t})}{\pi_{\theta_{\mathrm{old}}}(a_{t} \mid s_{t})}
+L^{\mathrm{CLIP}}(\theta) = \mathbb{E}_{t}\left[ \min\left( \rho_{t}(\theta)\hat{A}_{t},\ \mathrm{clip}(\rho_{t}(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_{t} \right) \right], \qquad \rho_{t}(\theta) = \frac{\pi_{\theta}(a_{t} \mid o_{t})}{\pi_{\theta_{\mathrm{old}}}(a_{t} \mid o_{t})}
 \end{equation}
 
-We use MaskablePPO from sb3-contrib \citep{raffin2021} with a small network of our own (three 3~\(\times\)~3 convolutions, a 256-unit layer), because the library's image network is built for 84~\(\times\)~84 frames.
+The mask enters through the policy itself: a blocked move gets probability zero in \(\pi_{\theta}\), both when the agent plays and in \(\rho_t\) during the update \citep{huang2022}. Each new phase starts from the last weights and also keeps the optimiser's state. We use MaskablePPO from sb3-contrib \citep{raffin2021} with a small network of our own (three 3~\(\times\)~3 convolutions, a 256-unit layer), because the library's image network is built for 84~\(\times\)~84 frames.
 
-\textbf{DQN} \citep{mnih2015}, the deep version of Q-learning, is the value-based comparison. It gets the same observation, filter, rewards, opponents and number of steps as PPO. It learns off-policy from a replay buffer with a target network, taking the maximum only over allowed moves, and uses one fixed configuration, its first (Table~\ref{tab:settings}), for all 10 seeds, since switching to Double DQN or retuning mid-way would split the seeds across setups.
+\textbf{DQN} \citep{mnih2015}, the deep version of Q-learning, is the value-based comparison. From the same observation its network predicts six values \(Q(o_t, a)\), one per action. Here the mask enters three times: exploring, playing greedily and the maximum in the target all use only allowed actions:
 
-\textbf{Not used:} tree search won the NeurIPS 2018 Pommerman competition \citep{osogami2019}, but it plans with the game's rules instead of learning from reward.
+\begin{equation}
+y_t = r_t + \gamma\,(1 - d_t)\max_{a \in A_{\mathrm{safe}}(s_{t+1})} Q_{\mathrm{target}}(o_{t+1}, a)
+\end{equation}
+
+where \(d_t\) is 1 if the game ended on that step and 0 if not. DQN draws past steps from a replay buffer and lowers the Huber loss between \(Q(o_t, a_t)\) and \(y_t\). In each new phase both networks start from the last weights, with a fresh optimiser and an empty buffer. DQN gets the same filter, rewards, opponents and number of steps as PPO, and keeps its first configuration (Table~\ref{tab:settings}) for all 10 seeds.
 
 
 \subsection{Hyperparameters and tuning}\label{sec:tuning}
 \textbf{Tabular:} a one-at-a-time sweep over the learning rate, discount, exploration schedule and number of episodes on 5 seeds, then a confirmation on 20 new seeds (Section~\ref{sec:tabular}).
 
-\textbf{PPO.} The agent kept settling on the wrong behaviour, so we tuned what decides that: the rewards, the opponents and the safety mechanisms. This took 15 experiments, 83 training runs and about 100 hours on one laptop (Table~\ref{tab:experiments}). We re-tested the trap and phase 3 later, but not the reward weights.
+\textbf{PPO.} The agent kept settling on the wrong behaviour, so we tuned what decides that: the rewards, the opponents and the safety mechanisms. This took 15 experiments, 83 training runs and about 100 hours on one laptop (Table~\ref{tab:experiments}).
 
-PPO's own settings changed twice (Table~\ref{tab:settings}). More entropy did not improve play (E2), but without it 2 of 5 seeds ended with almost no randomness, so we kept it. Later, the logs showed updates that were too large (approximate KL, how far one update moves the policy, was near 0.2, and the share of samples that hit the clip limit near 0.5), so we made them smaller, and the median KL has stayed around 0.01 or below.
-
-\textbf{No sweep of PPO's or DQN's own settings.} We considered a 30-hour sweep of PPO's first phase and decided against it: DQN ran on one fixed configuration, so tuning only PPO further would have made the comparison less fair (Section~\ref{sec:dqn}).
+PPO's own settings changed twice (Table~\ref{tab:settings}). More entropy did not improve play (E2), but without it 2 of 5 seeds ended with almost no randomness, so we kept it. Later the logs showed updates that were too large (approximate KL, how far one update moves the policy, near 0.2), so we made them smaller, and the median KL has stayed around 0.01 or below. Beyond that we swept neither algorithm's own settings: DQN ran on one fixed configuration, so tuning only PPO further would have been less fair (Section~\ref{sec:dqn}).
 
 \begin{table}[!tb]
 \caption{Final settings. Everything without a ``was'' value kept its first value in every experiment.}\label{tab:settings}
@@ -57,25 +59,14 @@ All three use the rule bot's own escape check, so the scripted bot and the agent
 \caption{A position from a game between bots. A is the agent's seat, R a rule bot, black circles are bombs with steps left (one under the lower R), the brown square is a crate, the diamond a power-up. Left would escape both bombs, but the bot there could bomb now, so it is blocked.}\label{fig:board}
 \end{figure}
 
-\textbf{Why a constraint and not another reward:} death penalties only moved the agent between failures (Section~\ref{sec:bomb}). A mask changes what exploration can do: the agent can try bombing, almost never die from it, and learn where bombing pays. This is shielding from safe reinforcement learning \citep{alshiekh2018}, and Skynet, second among the learning agents in the NeurIPS 2018 Pommerman competition, used similar action pruning \citep{gao2019b}. \textbf{Why a forced bomb and not a reward for trapping:} a bonus for threatening bombs was farmed (Section~\ref{sec:beating}); a forced action cannot be farmed, it gives PPO no gradient of its own, but the agent sees what the position is worth.
+\textbf{Why a constraint and not another reward:} death penalties only moved the agent between failures (Section~\ref{sec:bomb}). With a mask it can try bombing and learn where it pays. This is shielding from safe reinforcement learning \citep{alshiekh2018}, and Skynet, second among the learning agents in the NeurIPS 2018 Pommerman competition, used similar action pruning \citep{gao2019b}. \textbf{Why a forced bomb and not a reward for trapping:} a bonus for threatening bombs was farmed (Section~\ref{sec:beating}), and a forced action cannot be.
 
 
 \subsection{The final training recipe}\label{sec:recipe}
-Phase 1 starts from scratch in three stages. Each later phase continues from the previous model on new game seeds, in stages of about 500,000 steps. The recipe takes 29M steps (Figure~\ref{fig:curriculum}). The filter is on throughout; only phase 1 uses the phase 1 rewards.
-
 \begin{figure}[!tb]
 \centering
 \input{figures/curriculum}
 \caption{The training recipe of the final agent. Each block is one training stage, coloured by its three opponents. In phase 4, 12 of the 16 stages are against 3 rule bots and 4 against noisy10.}\label{fig:curriculum}
 \end{figure}
 
-\begin{enumerate}
-\item
-  \textbf{Filter base} (7M steps): idle bots, then noisy25, then noisy10.
-\item
-  \textbf{Learn to hunt} (6M, trap on): noisy10 alternating with a mixed line-up of 1 rule bot and 2 noisy10.
-\item
-  \textbf{Harder line-ups} (8M, trap on): noisy10 alternating with 2 rule bots + 1 noisy10, then with 3 rule bots.
-\item
-  \textbf{Final} (8M, trap off): 3 rule bots in 12 of 16 stages, noisy10 in the rest.
-\end{enumerate}
+The recipe takes 29M steps. From phase 2 on, each phase continues from the previous model on new game seeds, in stages of about 500,000 steps (Figure~\ref{fig:curriculum}). The filter is always on; only phase 1 uses the phase 1 rewards. \textbf{Phase 1} (filter base) starts from scratch against idle bots, then noisy25, then noisy10. \textbf{Phase 2} (learn to hunt) alternates noisy10 with a mixed line-up of 1 rule bot and 2 noisy10. \textbf{Phase 3} (harder line-ups) alternates noisy10 with 2 rule bots + 1 noisy10, then with 3 rule bots. \textbf{Phase 4} (final) drops the trap and plays 3 rule bots in 12 of 16 stages.

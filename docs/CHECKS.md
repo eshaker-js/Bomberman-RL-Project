@@ -77,6 +77,22 @@ python -m rl.eval_protocol --run runs/ppo_final/filter/seed7 --levels random noi
 
 Sampling uses torch seed 0. `--moves top` takes a few minutes, because 151 of its games run to step 800. Data: [seed7_stuck.csv](figures/data/checks/seed7_stuck.csv) (replays) and [seed7_games.csv](figures/data/checks/seed7_games.csv) (`rl.eval_protocol`).
 
+**The same test as for DQN.** Jan's test with a few random moves ([DQN.md](DQN.md)), here with PPO seed 7 on the same 200 maps against 3 random bots, with 5% random allowed moves once all bots are dead (his DQN test used 10%):
+
+| After the last bot dies | Wins of 200 |
+|---|---|
+| as trained, most likely move | 49 |
+| 5% random allowed moves, the rest from the agent | 198 |
+| the same random draws, standing still in between when allowed | 15 |
+
+149 of the 151 timeouts became wins and no win was lost. Standing still with the same draws wins far less, so the agent's own moves do most of the work. This is one seed and one opponent level.
+
+```
+python experiments/dqn/dqn_random_moves_test.py --run runs/ppo_final/filter/seed7 --chance 0.05
+```
+
+We ran it on 27 December on commit `eb5253c`. On 31 December we ran it again with the script that is in the repo now, and all 600 games were identical. Data: [ppo_seed7_random_moves](figures/data/checks/ppo_seed7_random_moves/).
+
 ## 4. What the networks know about danger
 
 `danger_check.py` asks both networks for their first choice before the filter acts, on steps where the filter blocks something. Three rule bots, official maps.

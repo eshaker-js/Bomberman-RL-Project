@@ -1,5 +1,5 @@
 \section{Introduction}\label{sec:intro}
-We chose Bomberman because it puts one hard problem of reinforcement learning into a small space: the action the agent needs in order to win is also the one most likely to kill it. Robots and drones have the same difficulty: they cannot learn by breaking themselves thousands of times, so someone has to limit what they may try.
+We chose Bomberman because it puts one hard problem of reinforcement learning into a small space: the action the agent needs in order to win is also the one most likely to kill it. Robots and drones have the same difficulty: they cannot learn by breaking themselves thousands of times.
 
 The agent controls one of four characters on an 11~\(\times\)~11 board. It wins when all three opponents are dead, the crate that hides the exit gate is gone and it stands on the open gate alive. Our target was 70\% wins against three rule-based bots, the strongest opponent we have. Bomberman is hard for reinforcement learning for four reasons:
 
@@ -14,4 +14,4 @@ The agent controls one of four characters on an 11~\(\times\)~11 board. It wins 
   \textbf{Opponents that do not blunder:} rule bots almost never die by accident, so waiting for their mistakes does not work.
 \end{itemize}
 
-Most of the project was not choosing an algorithm but finding out why the agent failed and what would fix it. What we add is in the training setup: a ladder of opponents made from one scripted bot, a safety filter and a removable trap built from that bot's escape check, and an order of opponents in which the agent can already win sometimes. Section~\ref{sec:experiments} follows the experiments in order; Section~\ref{sec:discussion} collects the lessons. Self-play, a limited field of view, imitation of the rule bot and tree search were out of scope: the team wanted the choice between safe moves to be learned from reward, and there was no time for self-play.
+Most of the project was not choosing an algorithm but finding out why the agent failed and what would fix it. What we add is in the training setup: a ladder of opponents made from one scripted bot, a safety filter and a removable trap built from that bot's escape check, and an order of opponents in which the agent can already win sometimes. Self-play, a limited view, imitation and tree search, which won the NeurIPS 2018 Pommerman competition \citep{osogami2019}, were out of scope: the choice between safe moves had to be learned from reward, and there was no time for self-play.

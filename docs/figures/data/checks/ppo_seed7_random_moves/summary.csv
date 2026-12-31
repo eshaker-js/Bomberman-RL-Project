@@ -1,0 +1,4 @@
+model,mode,level,games,win,loss,draw,timeout,win_percent,timeouts_opponents_dead,timeouts_gate_open,timeouts_repeating
+seed7,normal,random,200,49,0,0,151,24.5,151,134,151
+seed7,nudge,random,200,198,0,0,2,99.0,2,2,0
+seed7,wait,random,200,15,0,0,185,7.5,185,56,0

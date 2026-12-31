@@ -1,18 +1,10 @@
-\begin{tabular}{@{}ll*{6}{w{c}{16mm}}@{}}
+\begin{tabular}{@{}l*{6}{w{c}{20.1mm}}@{}}
 \toprule
-\textbf{Parameter} & \multicolumn{7}{l@{}}{\textbf{Value, and episodes until the greedy policy always solves the stage}} \\
- & \multicolumn{7}{l@{}}{\textbf{(mean of 5 seeds)}} \\
+\textbf{Parameter} & \multicolumn{6}{l@{}}{\textbf{Value: episodes until the greedy policy solves it (mean of 5 seeds)}} \\
 \midrule
-Learning rate $\alpha$ & value & 0.01 & 0.05 & \textbf{0.1} & 0.3 & 0.5 & 1.0 \\
- & episodes & 2430 & 1280 & \textbf{970} & 640 & 790 & 540 \\
-\addlinespace[1pt]
-Discount $\gamma$ & value & 0.5 & 0.9 & 0.95 & \textbf{0.99} & & \\
- & episodes & 1130 & 990 & 980 & \textbf{970} & & \\
-\addlinespace[1pt]
-$\epsilon$ decay fraction & value & 0.2 & 0.5 & \textbf{0.8} & & & \\
- & episodes & 530 & 840 & \textbf{970} & & & \\
-\addlinespace[1pt]
-Training episodes & value & 300 & 1000 & \textbf{3000} & & & \\
- & episodes & not solved & 730 & \textbf{970} & & & \\
+Learning rate $\alpha$ & 0.01: 2430 & 0.05: 1280 & \textbf{0.1: 970} & 0.3: 640 & 0.5: 790 & 1.0: 540 \\
+Discount $\gamma$ & 0.5: 1130 & 0.9: 990 & 0.95: 980 & \textbf{0.99: 970} & & \\
+$\epsilon$ decay fraction & 0.2: 530 & 0.5: 840 & \textbf{0.8: 970} & & & \\
+Episodes & 300: not solved & 1000: 730 & \textbf{3000: 970} & & & \\
 \bottomrule
 \end{tabular}
