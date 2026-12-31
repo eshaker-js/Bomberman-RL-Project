@@ -1,8 +1,8 @@
 """Every tunable value of the RL code, in one place.
 
-All values here are **v0 / provisional**: the team reviews them before real
-training starts. Change them here, or without touching code by passing a JSON
-file of overrides to a script (``--config my_run.json``)::
+These are the first values (**v0**). The final runs override them with the
+plan files in ``experiments/``. Change them without touching code by passing a
+JSON file of overrides to a script (``--config my_run.json``)::
 
     {"max_steps": 600, "reward": {"kill": 0.5}}
 

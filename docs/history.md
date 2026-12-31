@@ -2,6 +2,32 @@
 
 ## Next History entry goes here so older entries get pushed down, newest is on top.
 
+## 2026-12-31 The last checks, the final report, the presentation and closing the project
+
+**Author:** Basel Swaid  
+**Commits:** `dbee90e` to `ec94f10` (11 commits), `922892d` (merge PR #24), and the last commits before the submission, which include this entry  
+**Tests:** 948, all OK (5 skipped on Linux)
+
+### Start here (the short version)
+* **Teddy answered the tuning question.** I talked to him in person on 17.12. Our reward, curriculum and filter experiments count as the hyperparameter tuning, so no PPO sweep. This closes the open question in Part 5 of my 16.12 entry
+* **The team approved the open decisions.** Everything in the older entries still marked "provisional (needs team OK)" is now team-agreed. I left the old entries as they were written
+* **The presentation is done.** Jan and I gave it on 31.12 and it went well
+* **The submission is this repo**, public on GitHub
+
+### What was added since my last entry
+* **Checks behind the report (27.12):** the final PPO agents win 92.05% on 200 new maps, so they aren't tuned to the official ones. Random moves with the filter win 0 of 200 against 3 rule bots. The numbers, scripts and data are in [CHECKS.md](CHECKS.md)
+* **t19 with one change removed (27 to 28.12, AWS):** without the mixed table 0 of 4 seeds learned to beat rule bots, without the trap also 0 of 4, unchanged 2 of 2. So in our runs t19 needed both. How much each one adds is still unknown
+* **A correction:** my 2.12 and 5.12 entries say t18 made dying cheaper than a timeout. That ignored the discount and was wrong. We don't know why its losses went up. The 2.12 entry also counts 2 wins in about 3,500 t18 training games. The full logs give 6 in 10,492
+* **Another one:** my 16.12 entry says training reproduces exactly. That was true for seed 9's tries, but GPU training isn't guaranteed to repeat exactly
+* **The final report** is in [docs/report](report/), PDF and LaTeX source. It replaces the old draft
+* **The README** now starts with our names, where to start reading, how to watch the agent and what is in each folder
+* **Small fixes in the old entries:** I only filled or removed fields that were left unfinished and corrected three commit hashes
+* Jan's DQN tests and the DQN models are in his 28.12 entry
+
+### AI-assisted parts
+* Claude ran the checks of 27.12, wrote their scripts and [CHECKS.md](CHECKS.md), prepared the AWS plans and analysed the results. It also corrected the docs, helped rewrite the report, built its LaTeX version, helped with the slides and drafted this entry
+* I decided what to check and change, ran the t19 repeat on AWS, and applied and merged the commits
+
 ## 2026-12-28 — DQN timeouts, random moves and more training
 
 **Author:** Jan Salama
@@ -887,7 +913,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   - Status: provisional (needs team OK)
 - **A timeout costs like a loss (-3) and ends the game, bomb_threat 0.2, gamma stays 0.99**
   - Why: a timeout is a loss for us, and PPO saw it as "the game goes on"
-  - Alternatives considered: a reward for walking toward enemies (I said no, [Basel: your reason])
+  - Alternatives considered: a reward for walking toward enemies (I said no)
   - Status: provisional (needs team OK)
 - **The filter agent is our main result, shown next to the no-filter agent**
   - Why: it's the only agent that really plays, and the comparison shows what the filter does
@@ -931,7 +957,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 ## 2026-11-25 Stage 2 of the project: PPO tools, GPU training, reward terms, curriculum and the first PPO experiment (Tasks 8 to 11, E2)
 
 **Author:** Basel Swaid  
-**Commits:** `60a5f16` (Task 8 part 1 seeds and evaluation) `9822855` (part 2 training options) `fed33d6` `eafb1e3` (part 3 benchmark) `43daca6` (part 4 runner and plots) `1a9d0b5` (merge PR #10) `41dff1d` (Task 9 part 1 device option) `f352de7` (part 2 GPU benchmark) `617db79` (part 3 README) `bbb1411` (merge PR #11) `8bbf5ee` (Task 10 part 1 reward terms) `7c88940` (part 2 reward logging and eval_opponents) `34e875b` (part 3 E2 plan) `9fe7cef` (merge PR #12) `b401ebe` (Task 11 part 1 idle bots) `df32476` (part 2 curriculum stages) `38de56c` (part 3 curriculum plan) `2e70bf0` (merge PR #13)  
+**Commits:** `60a5f16` (Task 8 part 1 seeds and evaluation) `9822855` (part 2 training options) `fed33d6` `eafb1e3` (part 3 benchmark) `43daca6` (part 4 runner and plots) `1a9d0b5` (merge PR #10) `41dff1d` (Task 9 part 1 device option) `f352de7` (part 2 GPU benchmark) `617db79` (part 3 README) `bbb1411` (merge PR #11) `8bbf5ee` (Task 10 part 1 reward terms) `7c88940` (part 2 reward logging and eval_opponents) `34e875b` (part 3 E2 plan) `9fe7cef` (merge PR #12) `b4a456f` (Task 11 part 1 idle bots) `b598283` (part 2 curriculum stages) `4ac3898` (part 3 curriculum plan) `2e70bf0` (merge PR #13)  
 **Tests:** 633 passing (472 before + 161 new). 3 of them need an NVIDIA GPU and are skipped without one
 
 ### Start here (the short version)
@@ -1034,7 +1060,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
 - **Rules frozen exactly as coded**
   - Why: every result from here on has to be on the same game
   - Alternatives considered: flames 2 ticks with each buff adding one up to 4
-  - Status:
+  - Status: team-agreed (22.11)
 - **PPO as the main algorithm, DQN as the comparison**
   - Why: PPO fits our game best, DQN is the value-based method from the course so it makes a fair comparison
   - Status: provisional (needs team OK)
@@ -1340,7 +1366,7 @@ v0 agent (seed 0) on the full game, 100 games each:
 ## 2026-11-05 Stage 1 of the project setup: evaluation, opponent ladder, Gym wrapper, training scripts (Task 6)
 
 **Author:** Basel Swaid  
-**Commits:** `dfa12f0` (part 1 evaluation) `d993524` (part 2 ladder) `97ff122` (part 3 Gym wrapper) `4930028` (part 4 training scripts) `[merge hash]` (merge PR #7)  
+**Commits:** `dfa12f0` (part 1 evaluation) `d993524` (part 2 ladder) `97ff122` (part 3 Gym wrapper) `4930028` (part 4 training scripts) `682cb88` (merge PR #7)  
 **Tests:** 353 passing (256 before + 97 new).
 
 ### Start here (the short version)
@@ -1551,8 +1577,7 @@ Please reply in the group if you disagree, otherwise these become team-agreed
   - Status: provisional (needs team OK)
 - **I approved updating the rule bot** (`agents/rule_bot.py` only, minimal lines)
   - Why: the bot had the old fuse built in and walked into burning flames, under the new rules it won only 3.5% and now wins 100% with no self kills
-  - Alternatives considered: 
-  - Status:
+  - Status: done
 - **Retro look: pixel art and font drawn in code with the PICO-8 palette, dark grey floor**
   - Why: our own art with no image files or licenses, the grey floor keeps bombs visible (black hid them)
   - Alternatives considered: free art packs (not ours), black floor (bombs disappeared)

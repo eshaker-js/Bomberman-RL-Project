@@ -94,7 +94,7 @@ the fully random agent describe stochastic repetitions.
 
 ## Experiment 6: three-seed continuation
 
-D23 refers to **arm A** in this handoff. Each branch starts with the same
+D23 refers to **arm A** in this document. Each branch starts with the same
 seed's final D22 online weights, copies them to the target network, and creates
 fresh Adam and replay state. All nine branches ran 3 million transitions on
 seeds 0–2. Each played 30 stages of 100,000 transitions on homogeneous
