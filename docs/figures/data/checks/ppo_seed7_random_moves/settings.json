@@ -1,0 +1,21 @@
+{
+  "models": {
+    "seed7": "runs/ppo_final/filter/seed7"
+  },
+  "modes": [
+    "normal",
+    "nudge",
+    "wait"
+  ],
+  "level": "random",
+  "maps": [
+    1000000,
+    1000199
+  ],
+  "chance": 0.05,
+  "noise_seed": 0,
+  "git": {
+    "commit": "eb5253c6bd943a10ac7478716f1dd7a8ae3f80d7",
+    "dirty": false
+  }
+}
