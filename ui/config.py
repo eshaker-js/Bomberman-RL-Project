@@ -6,7 +6,7 @@ All sizes are in logical pixels. Everything is drawn once at 1x onto a
 
 from game.environment import MAP_HEIGHT, MAP_WIDTH
 
-# Placeholder name until the team decides. Change it here only.
+# The game's name on the start screen. Change it here only.
 GAME_NAME = "BOMB ARENA"
 
 # One game tick (one env.step) every TICK_MS while a game runs.

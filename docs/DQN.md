@@ -37,7 +37,7 @@ From the repository root, run `python experiments/dqn/report.py`. It checks the 
 
 ## Comparison checklist
 
-The [December 9 agreement](history.md) fixes the judging and seed count and leaves training choices open. Jan's December 16 entry marked the starting recipe and fixed settings provisional. Basel's handoff then explicitly asked to finish seeds 5–9 unchanged.
+The [December 9 agreement](history.md) fixes the judging and seed count and leaves training choices open. The starting recipe and fixed settings were provisional on December 16. We then kept them unchanged for seeds 5–9, so all ten seeds use the same recipe.
 
 | Item | Evidence and choices |
 |---|---|
@@ -47,7 +47,7 @@ The [December 9 agreement](history.md) fixes the judging and seed count and leav
 | 4. Held-out seeds | `check_training_seed` checks environment starts, including resumes. `DQNEnvFactory` wraps resets in `TrainingSeedGuard`. Both evaluation ranges, 1,000,000–2,999,999 inclusive, are reserved. |
 | 5. Ten seeds | Seeds 0–9 ran the same four plans. Every phase reached its budget. The next phase loaded the same seed's final weights, verified by SHA-256. |
 | 6. PPO compatibility | The DQN addition kept the PPO rollout default and loader branch. The engine, rewards, observation, safety code and PPO trainer were unchanged. See `tests/test_final_plans.py` and `tests/test_train_dqn.py`. |
-| 7. Reporting | [Run index](figures/data/dqn/runs.csv) lists source folders, commits, dirty flags, times, transition counts, model hashes and protocol folders. The local handoff archive preserves the run files. |
+| 7. Reporting | [Run index](figures/data/dqn/runs.csv) lists source folders, commits, dirty flags, times, transition counts, model hashes and protocol folders. The full run folders are not in the repo. |
 | 8. Tuning | The record below covers the configurations we ran. A DQN hyperparameter sweep remains a limitation. The earlier PPO curriculum experiments are not a DQN sweep. |
 | 9. Spectator | Tested all ten trained models on rule-bot game 0. Outcomes and lengths matched the game CSVs. Tested PPO seed 0 alongside DQN seed 9, agent selection, Tab, pause and result menus, game 0 and scale 2 with SDL's headless driver. |
 
