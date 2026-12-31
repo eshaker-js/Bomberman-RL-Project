@@ -1,0 +1,12 @@
+% pilot
+\begin{tabularx}{\linewidth}{@{}Lw{c}{26mm}w{c}{26mm}w{c}{26mm}@{}}
+\toprule
+ & \textbf{Random bots} & \textbf{Rule bots} & \textbf{All five levels} \\
+\midrule
+D22, before extra training & 32.0\% & 74.0\% & 57.1\% \\
+Control: old schedule, 3M more steps & 38.7\% & 68.7\% & 61.1\% \\
+\textbf{D23: mixed schedule, same rewards} & \textbf{92.0\%} & 76.7\% & \textbf{89.6\%} \\
+Mixed schedule, gate-distance shaping & 84.0\% & 73.3\% & 85.1\% \\
+Mixed schedule, win +10 & 88.0\% & 42.7\% & 78.7\% \\
+\bottomrule
+\end{tabularx}

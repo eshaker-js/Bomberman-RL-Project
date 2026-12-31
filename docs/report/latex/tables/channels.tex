@@ -1,0 +1,17 @@
+% channels
+\begin{tabularx}{\linewidth}{@{}P{16mm}P{42mm}L@{}}
+\toprule
+\textbf{Plane} & \textbf{Shows} & \textbf{One plane for each} \\
+\midrule
+0 to 1 & Terrain & walls; crates \\
+2 to 4 & Bombs and fire & steps until a blast; bomb range; how long a flame still burns \\
+5 to 6 & Characters & the agent; living opponents \\
+7 to 9 & Gate & hidden under its crate; closed; open \\
+10 to 12 & Power-ups on the floor & more range; one more bomb; longer flames \\
+13 to 15 & The agent's levels & bombs left; range; flame level (same value everywhere) \\
+16 to 18 & The opponents' levels & range; bombs left; flame level (on each opponent's cell) \\
+19 & Bombs & flame level of each bomb \\
+20 & Danger map: fire & how soon each cell will burn, with chain reactions \\
+21 & Danger map: escape & would a bomb here and now leave a way out? (1 or 0) \\
+\bottomrule
+\end{tabularx}

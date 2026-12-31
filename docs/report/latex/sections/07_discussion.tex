@@ -3,7 +3,7 @@
 \subsection{Lessons}\label{sec:lessons}
 \textbf{1. Before training, write out what each ending pays, with the discount.} We first explained four failures this way without \(\gamma\). With it, two of the four explanations hold (Table~\ref{tab:endings}). The arithmetic takes minutes and a run takes hours.
 
-\begin{table}[H]
+\begin{table}[!b]
 \caption{What each ending pays, added up without and with the discount (approximate, from logged rewards; idle bots: death at about step 80).}\label{tab:endings}
 \tablestyle\centering
 \input{tables/endings}
@@ -11,12 +11,12 @@
 
 \textbf{2. Penalties move the agent between failure modes; they do not teach it to play.} It won only after we also changed its experience: the filter, the opponents and the trap.
 
-\textbf{3. A constraint did what information could not.} With the danger map the agent could see which cells would burn and still stopped bombing; with the filter it could try bombing without dying. The bottleneck was exploration, not knowledge, and the price is complete dependence on the filter: a robot trained behind such a shield may be helpless without it.
+\textbf{3. A constraint did what information could not.} With the danger map the agent could see which cells would burn and still stopped bombing; with the filter it could try bombing without dying. The price is complete dependence on the filter: a robot trained behind such a shield may be helpless without it.
 
-\textbf{4. An agent learns only from outcomes it reaches.} Six wins in 10,492 games gave almost nothing to learn from; with 4.3\% and 6.5\% at the start, and the trap, it learned. A stage that is too easy teaches nothing either. This is the idea of curriculum learning \citep{narvekar2020}: each stage should be winnable but not yet won.
+\textbf{4. An agent learns only from outcomes it reaches.} Six wins in 10,492 games gave almost nothing to learn from; with 4.3\% and 6.5\% at the start, and the trap, it learned. This is the idea of curriculum learning \citep{narvekar2020}: each stage should be winnable but not yet won. DQN never trained against random bots and got stuck once they were dead.
 
-\textbf{5. One seed proves little.} Seed 4 went from 2\% to 87\% and seed 7 stands still against weak bots; controls and paired tests on the same games showed differences that win rates alone could not. Next time we would compute the reward of each ending before every run, change one thing at a time even when slower, and check for deterministic loops early.
+\textbf{5. One seed proves little.} Seed 4 went from 2\% to 87\%, and seed 7 stands still against weak bots. Next time we would change one thing at a time and check for loops early.
 
 
 \subsection{How this compares with existing work}\label{sec:existing}
-Pommerman \citep{resnick2018} is the closest published setting: four agents on an 11~\(\times\)~11 board. Its 2018 competition used teams and a limited view, so we do not compare scores. \citet{gao2019a} find that random exploration kills the learner so often that it learns slowly, and that pruning moves that lead to certain death helps a lot. So did our filter. Skynet \citep{gao2019b} combined the same three parts as our recipe: reward shaping, a curriculum and action pruning. But our agent cannot play without its mask at all, while \citet{huang2022} report that agents trained with a mask still behaved usefully after it was removed. Our guess: their masked moves were only invalid, ours can be deadly.
+Pommerman \citep{resnick2018} is the closest published setting: four agents on an 11~\(\times\)~11 board. Its 2018 competition used teams and a limited view, so we do not compare scores. \citet{gao2019a} find that random exploration kills the learner so often that it learns slowly, and that pruning moves that lead to certain death helps a lot. Skynet \citep{gao2019b} combined the same three parts as our recipe: reward shaping, a curriculum and action pruning. But our agent cannot play without its mask, while \citet{huang2022} report that agents trained with a mask still behaved usefully after it was removed. Our guess: their masked moves were only invalid, ours can be deadly.
